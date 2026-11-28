@@ -1062,8 +1062,210 @@ data-integration\Kitchen.bat /file:kettle\J00_carga.kjb /level:Basic   # Windows
 - Un único *Table output* por tabla de destino.
 
 ---
+## 6. Apartado 5: Transformación y enriquecimiento semántico de datos
 
-## 6. Estructura del repositorio
+En esta última fase del proyecto se realiza una transformación de los datos almacenados en el almacén de datos `turismo_dw` a un modelo semántico basado en RDF (*Resource Description Framework*). El objetivo es facilitar la interoperabilidad, reutilización y vinculación de nuestros datos con repositorios externos de conocimiento.
+
+### 6.1. Selección de los datos
+
+Para realizar esta transformación se utiliza la vista `v_ocupacion_anual_ccaa`, junto con la dimensión `dim_ccaa`, obteniendo los datos de ocupación turística anual de cada comunidad y ciudad autónoma durante el periodo 2016–2025.
+
+Mediante una consulta SQL se extraen los siguientes datos y se almacenan en el fichero `turismo.csv`:
+
+- Nombre de la comunidad autónoma.
+- Código ISO.
+- Identificador de Wikidata.
+- Latitud y longitud.
+- Año.
+- Número de viajeros.
+- Número de pernoctaciones.
+
+La consulta SQL utilizada es la siguiente:
+
+```sql
+SELECT
+    c.nombre,
+    c.codigo_iso,
+    c.wikidata_qid,
+    c.latitud,
+    c.longitud,
+    v.anio,
+    v.viajeros,
+    v.pernoctaciones
+FROM turismo_dw.v_ocupacion_anual_ccaa v
+JOIN turismo_dw.dim_ccaa c
+    ON v.ccaa_key = c.ccaa_key
+ORDER BY c.nombre, v.anio;
+```
+
+Se ha decidido trabajar con los datos agregados anualmente para simplificar el modelado semántico sin renunciar a la posibilidad de estudiar la evolución temporal del turismo en España.
+
+### 6.2. Modelado semántico
+
+Para representar la información se utiliza la ontología [Schema.org](https://schema.org/), seleccionando las clases y propiedades que mejor se adaptan a la naturaleza de nuestros datos.
+
+#### Clases utilizadas
+
+| Clase | Descripción |
+|---|---|
+| `schema:AdministrativeArea` | Representación de las comunidades y ciudades autónomas. |
+| `schema:GeoCoordinates` | Representación de las coordenadas geográficas de cada territorio. |
+| `schema:Observation` | Representación de las observaciones estadísticas de viajeros y pernoctaciones. |
+
+#### Propiedades utilizadas
+
+| Propiedad | Finalidad |
+|---|---|
+| `rdf:type` | Definir la clase de cada recurso. |
+| `schema:name` | Almacenar el nombre del territorio. |
+| `schema:identifier` | Almacenar el código ISO. |
+| `schema:geo` | Relacionar un territorio con sus coordenadas. |
+| `schema:latitude` | Representar la latitud. |
+| `schema:longitude` | Representar la longitud. |
+| `schema:observationAbout` | Relacionar una observación con su territorio. |
+| `schema:observationDate` | Indicar la fecha de referencia de la observación. |
+| `schema:observationPeriod` | Indicar la duración del periodo observado. |
+| `schema:variableMeasured` | Identificar la variable medida. |
+| `schema:value` | Almacenar el valor de la observación. |
+| `owl:sameAs` | Vincular los recursos propios con Wikidata. |
+
+### 6.3. Transformación a RDF
+
+La transformación se realiza mediante Python en un Jupyter Notebook, utilizando las siguientes bibliotecas:
+
+- **Pandas:** lectura y tratamiento de los datos del fichero CSV.
+- **RDFLib:** creación, manipulación y exportación del grafo RDF.
+
+Se recorren los registros del fichero CSV para generar tripletas RDF de la forma sujeto-predicado-objeto. Cada recurso dispone de una URI única que permite identificarlo y relacionarlo con otros recursos del grafo.
+
+El proceso de transformación se divide en las siguientes etapas:
+
+1. Lectura de los datos del fichero `turismo.csv`.
+2. Creación del grafo RDF y definición de los espacios de nombres.
+3. Generación de los recursos correspondientes a las comunidades y ciudades autónomas.
+4. Generación de los recursos correspondientes a las coordenadas geográficas.
+5. Vinculación de los territorios con sus correspondientes entidades de Wikidata.
+6. Generación de las observaciones estadísticas de viajeros y pernoctaciones.
+7. Exportación del grafo RDF a un fichero en formato Turtle.
+
+Por cada territorio se genera un recurso de tipo `AdministrativeArea` y otro de tipo `GeoCoordinates`. Además, por cada combinación de territorio y año se generan dos observaciones estadísticas, correspondientes al número de viajeros y pernoctaciones, siempre que los valores estén disponibles.
+
+Todas las observaciones de un mismo territorio se relacionan con el mismo recurso geográfico, evitando duplicar su descripción.
+
+Para identificar de forma única cada observación, su URI incluye el código ISO del territorio, el año y la variable medida. Por ejemplo:
+
+- `https://example.org/turismo/observacion/ES-AN/2025/viajeros`
+- `https://example.org/turismo/observacion/ES-AN/2025/pernoctaciones`
+
+Se utiliza `example.org` como espacio de nombres provisional para identificar los recursos propios del proyecto.
+
+Finalmente, el grafo generado se exporta al fichero `turismo.ttl` en formato Turtle.
+
+### 6.4. Enriquecimiento con Wikidata
+
+Se aprovechan los identificadores de Wikidata obtenidos durante la fase de adquisición de datos para establecer relaciones entre los recursos generados y sus correspondientes entidades externas.
+
+Para ello se utiliza la propiedad `owl:sameAs`, que indica que dos identificadores hacen referencia a la misma entidad.
+
+Por ejemplo, el recurso correspondiente a Andalucía se vincula con la entidad `Q5783` de Wikidata mediante la siguiente tripleta:
+
+```turtle
+<https://example.org/turismo/ccaa/ES-AN>
+    owl:sameAs <http://www.wikidata.org/entity/Q5783> .
+```
+
+De esta forma, los datos de nuestro proyecto dejan de estar aislados y quedan vinculados a un repositorio externo de conocimiento, siguiendo los principios de Linked Data.
+
+Este enriquecimiento permite:
+
+- Facilitar la interoperabilidad con otros conjuntos de datos.
+- Identificar inequívocamente las comunidades y ciudades autónomas.
+- Facilitar la recuperación de información adicional sobre los territorios.
+- Favorecer la reutilización de los datos en otros proyectos.
+- Permitir futuras consultas que combinen nuestros datos con información de Wikidata.
+
+No es necesario realizar nuevas peticiones a Wikidata durante esta fase, puesto que los identificadores de los territorios ya fueron recuperados durante la fase de adquisición de datos.
+
+### 6.5. Validación y exploración de los datos
+
+Una vez realizada la transformación, se utiliza el Jupyter Notebook `comprobacion_SPARQL.ipynb` para comprobar y explorar los datos generados.
+
+En primer lugar, se carga el fichero `turismo.ttl` mediante la biblioteca RDFLib, recuperando el grafo RDF generado durante la fase anterior.
+
+Posteriormente, se realizan diversas consultas mediante SPARQL con el objetivo de comprobar la estructura y el contenido del grafo.
+
+#### Comprobaciones realizadas
+
+- **Número de clases:** se obtiene el número de clases distintas utilizadas para representar los recursos del grafo.
+- **Clases utilizadas:** se identifican las clases empleadas durante el modelado semántico.
+- **Número de propiedades:** se obtiene el número de predicados distintos presentes en las tripletas RDF.
+- **Propiedades utilizadas:** se enumeran las propiedades utilizadas para describir y relacionar los recursos.
+- **Número de relaciones `owl:sameAs`:** se contabilizan las entidades externas distintas referenciadas mediante esta propiedad.
+- **Relaciones `owl:sameAs` utilizadas:** se recuperan los identificadores URI de Wikidata con los que se han vinculado los recursos propios.
+- **Número de tripletas:** se contabiliza el número total de tripletas que componen el grafo RDF.
+- **Número de áreas administrativas:** se comprueba el número de recursos pertenecientes a la clase `schema:AdministrativeArea`.
+- **Áreas administrativas utilizadas:** se recuperan las URI de las comunidades y ciudades autónomas representadas en el grafo.
+
+Por ejemplo, para obtener el número de clases diferentes utilizadas se ejecuta la siguiente consulta SPARQL:
+
+```sparql
+SELECT (COUNT(DISTINCT ?class) AS ?classes)
+WHERE {
+    ?s a ?class .
+}
+```
+
+#### Resultados de la validación
+
+Tras ejecutar las consultas SPARQL, se han obtenido los siguientes resultados:
+
+| Indicador | Resultado |
+|---|---:|
+| Número de clases distintas | 3 |
+| Número de propiedades distintas | 12 |
+| Número de entidades de Wikidata referenciadas mediante `owl:sameAs` | 19 |
+| Número de tripletas RDF | 2432 |
+| Número de áreas administrativas | 19 |
+
+Las tres clases identificadas coinciden con las seleccionadas durante la fase de modelado semántico:
+
+- `schema:AdministrativeArea`
+- `schema:GeoCoordinates`
+- `schema:Observation`
+
+Los resultados obtenidos son coherentes con el diseño semántico planteado. Se han representado las 19 comunidades y ciudades autónomas de España y se han obtenido 19 referencias distintas a entidades de Wikidata.
+
+#### Exploración de los datos
+
+Además de las comprobaciones anteriores, se realiza una consulta SPARQL para recuperar las observaciones correspondientes al número de pernoctaciones de las comunidades y ciudades autónomas.
+
+```sparql
+PREFIX schema: <https://schema.org/>
+
+SELECT ?comunidad ?pernoctaciones
+WHERE {
+    ?observacion a schema:Observation ;
+        schema:variableMeasured "pernoctaciones" ;
+        schema:observationAbout ?ccaa ;
+        schema:value ?pernoctaciones .
+
+    ?ccaa schema:name ?comunidad .
+}
+ORDER BY DESC(?pernoctaciones)
+```
+
+Esta consulta recupera las observaciones de tipo `schema:Observation` cuya variable medida es el número de pernoctaciones. Mediante la propiedad `schema:observationAbout`, se relaciona cada observación con su correspondiente área administrativa y se recupera su nombre mediante `schema:name`.
+
+Los resultados se ordenan de forma descendente según el número de pernoctaciones y se almacenan en un DataFrame de Pandas para facilitar su visualización.
+
+Se obtienen un total de 190 registros, correspondientes a las observaciones anuales de pernoctaciones de los 19 territorios durante el periodo 2016–2025. Aunque las observaciones pertenecen a distintos años, la consulta no recupera explícitamente el año de cada una.
+
+Esta consulta permite demostrar la utilidad de la transformación semántica, ya que es posible recuperar y relacionar información turística directamente desde el grafo RDF sin necesidad de acceder al almacén de datos relacional.
+
+En definitiva, esta fase permite comprobar la coherencia estructural del grafo generado, verificar la presencia de las referencias a Wikidata y demostrar la posibilidad de explotar los datos mediante consultas SPARQL.
+
+
+## 7. Estructura del repositorio
 
 ```
 .
@@ -1095,7 +1297,7 @@ data-integration\Kitchen.bat /file:kettle\J00_carga.kjb /level:Basic   # Windows
 
 ---
 
-## 7. Cómo reproducir el trabajo
+## 8. Cómo reproducir el trabajo
 
 **Requisitos:**
 - [Pentaho Data Integration (Community Edition)](https://pentaho-public.atlassian.net/wiki/spaces/COM/overview?mode=global) y la versión de Java que exija.
@@ -1127,7 +1329,7 @@ ORDER BY t.anio, pernoctaciones DESC;
 
 ---
 
-## 8. Estado del proyecto
+## 9. Estado del proyecto
 
 - [x] **Apartado 1:** temática, problema, 4W, objetivos, casos de uso y métricas
 - [x] **Apartado 2:** necesidades de datos, selección y descarga de todos los datasets
@@ -1141,7 +1343,7 @@ ORDER BY t.anio, pernoctaciones DESC;
 
 ---
 
-## 9. Fuentes y referencias
+## 10. Fuentes y referencias
 
 **Estadística oficial**
 - INE, [Hostelería y turismo (INEbase)](https://www.ine.es/dyngs/INEbase/es/categoria.htm?c=Estadistica_P&cid=1254735576863)
