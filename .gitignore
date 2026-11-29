@@ -4,3 +4,6 @@ __pycache__/
 
 # Originales demasiado grandes para GitHub (se regeneran con los scripts)
 data/raw/ine_56944_*.csv
+
+# Latex
+report/build/*

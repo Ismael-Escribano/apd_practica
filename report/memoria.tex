@@ -1,0 +1,249 @@
+% =====================================================================
+% memoria.tex — Memoria de la práctica de APD
+% Compilar:  latexmk -pdf memoria.tex     (o pdflatex dos veces)
+% Límite: 10 páginas sin contar portada, índice y referencias.
+% Reparto previsto (páginas): apdos. 1-3 -> 1,5-2 | apdo. 4 (T01, T02,
+% T40, J00) -> 2 | apdo. 4 (T10-T13) -> 2 | apdo. 5 -> 1,5-2 |
+% visualizaciones y conclusiones -> 1-2.
+% =====================================================================
+\documentclass[a4paper,10pt]{article}
+\usepackage{memoria}
+
+% --- Metadatos ---------------------------------------------------------
+\settitulomemoria{Turismo en España por Comunidad Autónoma:\\[4pt]
+  almacén de datos, ETL con Pentaho y datos enlazados}
+\setautores{J., S., P., I.}  % TODO: nombres completos de los autores
+\seturlrepo{https://github.com/USUARIO/REPOSITORIO}  % TODO: enlace real
+
+\begin{document}
+
+\portada
+
+% --- Índice (sin numerar; la numeración arranca en el cuerpo) ---------
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+% =====================================================================
+\section{Temática, problema y diseño del almacén de datos}
+% Apartados 1, 2 y 3 del enunciado.
+\presupuesto{1,5-2 páginas. Temática y problema (4W, preguntas P1-P3),
+  fuentes elegidas (INE, Wikidata, CNIG), esquema en estrella con una
+  única tabla de hechos y seis dimensiones, y justificación del diseño.}
+
+% =====================================================================
+\section{Extracción, limpieza y carga con Pentaho}
+% Apartado 4 del enunciado.
+
+\subsection{Dimensiones, validación y orquestación (T01, T02, T40 y J00)}
+\presupuesto{2 páginas. \cod{T01_dim_tiempo}, \cod{T02_dim_ccaa} (fusión
+  de fuentes y \emph{binning}), \cod{T40_validacion} y el job
+  \cod{J00_carga.kjb}.}
+
+% ---------------------------------------------------------------------
+\clearpage
+\subsection{Carga de la tabla de hechos (T10 a T13)}
+\label{sec:hechos}
+
+Estas cuatro transformaciones cargan \cod{fact_ocupacion}, la tabla de hechos
+del almacén, a partir de las cuatro encuestas de ocupación del INE (hoteles,
+apartamentos, campings y turismo rural). No copian los datos tal cual vienen del INE 
+sino que los adaptan y depuran. Para ver qué hay que cambiar, conviene
+comparar el formato de partida (el del INE) con el objetivo (el de la tabla de hechos).
+
+El INE publica cada cifra en una fila independiente: para una CCAA y un mes hay
+seis filas (viajeros y pernoctaciones, cada uno para el \textbf{total} de residentes,
+los residentes en \textbf{España} y los residentes en el \textbf{extranjero}). Nuestra tabla
+tiene como \emph{grano} (lo que representa cada fila) un mes, una CCAA, un tipo
+de alojamiento y un origen, y guarda viajeros y pernoctaciones como dos
+columnas de la misma fila. Por ejemplo, para Andalucía en enero de 2016 en
+hoteles queremos dos filas, una de residentes en España (480.886 viajeros y
+1.015.322 pernoctaciones) y otra de residentes en el extranjero (337.184 y
+979.799), en lugar de las seis del INE. Además, los ficheros no indican el tipo
+de alojamiento (cada encuesta trata solo uno) y el total de residentes sobra,
+porque es la suma de los otros dos.
+
+\paragraph{Una plantilla para las cuatro encuestas.}
+Las cuatro encuestas tienen la misma estructura, así que diseñamos un único
+flujo con dos parámetros para así poder reutilizarlo con facilidad: 
+\cod{ID_TABLA}, que selecciona el fichero del INE
+(67190 a 67193), y \cod{COD_TIPO}, que asigna el tipo de alojamiento (HOT en
+T10, APT en T11, CAM en T12 y RUR en T13). La única diferencia está en T10,
+cuya encuesta hotelera añade una columna de provincias; T11 se obtiene de T10
+sin dicha columna y T12 y T13 son copias de T11. Así hay un solo diseño que mantener y
+validar.
+
+\paragraph{Selección y corrección de los datos.}
+Primero nos quedamos solo con las filas de las CCAA, nuestra unidad de
+análisis. El total nacional y las provincias (estas últimas solo en la encuesta
+hotelera) se descartan por ser redundantes: el total agrupa a las CCAA y las
+provincias las desglosan. El periodo se acota a los meses de la dimensión de
+tiempo (véase T01). Después se extrae el código INE de cada CCAA a partir de su
+nombre (de \texttt{01 Andalucía} se toma \texttt{01}), que es la clave para
+enlazar con la dimensión de territorios sin depender de cómo escriba cada
+fuente el nombre.
+
+Cuando el INE no publica una cifra, escribe en su lugar un punto (\cod{.}) o
+dos (\cod{..}) en la columna de valores. Esto causa dos problemas. El técnico:
+esa columna debe ser numérica y un punto no se puede convertir; además, el INE
+usa el punto como separador de miles (1.019.782), por lo que no basta con
+tratar cualquier punto como un error. Por eso leemos la columna como texto,
+sustituimos solo las celdas formadas únicamente por puntos por un valor vacío
+(\cod{NULL}) y después convertimos el resto a número. El de significado: una
+cifra no publicada no es un cero, porque no sabemos cuántos viajeros hubo, no
+que hubo cero. \cod{NULL} expresa justamente ese desconocimiento.
+
+\paragraph{Una fila por CCAA y mes (paso intermedio).}
+El paso central reúne en una sola fila, para cada CCAA y mes, las seis cifras
+del INE (viajeros y pernoctaciones del total, de los residentes en España y de
+los residentes en el extranjero). Lo hace un \paso{Row denormaliser}, que
+convierte las seis filas en una con seis columnas. Es una forma intermedia, no
+la final, y la necesitamos porque tenerlas juntas permite dos cosas. La
+primera, comprobar que el total de residentes coincide con los de España más
+extranjero; si no coincide, la fila se anota en un fichero de descuadres. La
+segunda, reconstruir una cifra ausente: si falta, por ejemplo, el número de
+viajeros residentes en España pero conocemos el total y los del extranjero,
+basta con hacer una simple resta, porque la igualdad anterior determina el
+resultado. Solo después de estos dos usos se descarta el total y la fila se
+vuelve a separar en dos, una por origen (España y extranjero), cada una con sus
+viajeros y pernoctaciones en columnas (\paso{Row normaliser}). Esa es la forma
+que buscábamos. El total no se carga como un tercer origen porque, al sumar los
+orígenes de una CCAA y un mes, cada viajero se contaría dos veces.
+
+\paragraph{Valores ausentes.}
+Tras lo anterior quedan los huecos que esa igualdad no permite recuperar. Los
+tratamos de la opción que menos se apoya en suposiciones a la que más para evitar distorsionar 
+la realidad en la medida de lo posible (Tabla~\ref{tab:nulos}). 
+La más segura es la resta que acabamos de ver, que da
+el valor exacto. La siguiente es estimar un mes aislado con la media de los dos meses vecinos,
+el anterior y el posterior de la misma \emph{serie}, es decir, de la misma CCAA
+y el mismo origen. Por ejemplo (cifras ilustrativas), si en los hoteles de la
+Comunitat Valenciana hay 100.000 viajeros extranjeros en marzo, ningún dato en
+abril y 120.000 en mayo, estimamos abril como $(100.000+120.000)/2=110.000$.
+Los viajeros españoles de esa comunidad forman otra serie y no se mezclan con
+esta. Esta estimación no
+se aplica entre marzo y junio de 2020, porque durante el confinamiento los
+meses vecinos no representan lo ocurrido. Si no es posible ninguna de las dos,
+dejamos \cod{NULL}: un 0 sería un valor posible (que no hubo viajeros),
+mientras que \cod{NULL} indica simplemente que no se conoce, e inventar ceros
+sesgaría las comparaciones entre territorios. Esto afecta sobre todo a Ceuta y
+Melilla, cuyas series de apartamentos, campings y turismo rural el INE no
+publica. Todo valor que completamos queda marcado como imputado, para
+distinguir siempre lo publicado de lo calculado.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{7.9cm}p{4.9cm}r@{}}
+\toprule
+Caso & Tratamiento & Filas \\
+\midrule
+Falta ESP o EXT, pero se conocen el total y el otro & Total menos el otro & 2 \\
+Falta un solo mes, con anterior y posterior disponibles & Media de los vecinos & 98 \\
+Igual, pero entre marzo y junio de 2020 & \cod{NULL} (confinamiento) & 68 \\
+Series vacías de Ceuta y Melilla (apartamentos, campings y rural) & \cod{NULL} (no publicado) & 1.440 \\
+Dos o más meses seguidos sin dato, o enero de 2016 o diciembre de 2025 (sin mes anterior o posterior) & \cod{NULL} (sin dos vecinos) & 318 \\\bottomrule
+\end{tabular}
+\caption{Tratamiento de los valores ausentes en las cuatro encuestas.}
+\label{tab:nulos}
+\end{table}
+
+\paragraph{Estancia media y valores atípicos.}
+Con los datos completos se calculan variables nuevas. La estancia media de
+cada fila son las pernoctaciones divididas entre los viajeros, es decir, las
+noches que de media pasa cada viajero de esa CCAA, tipo de alojamiento y origen
+en ese mes; es \cod{NULL} si no hay viajeros, para no dividir entre cero. Al ser un cociente de cada fila, no se puede promediar entre filas. Por
+ejemplo (cifras ilustrativas), una fila con 1.000 viajeros y 2.000
+pernoctaciones tiene una estancia de 2 noches y otra con 100 viajeros y 400
+pernoctaciones, de 4. El promedio simple sería 3, pero la estancia real de
+ambas juntas es $(2.000+400)/(1.000+100)\approx 2{,}18$, porque la primera
+pesa más. Por eso, al agregar, se suman primero pernoctaciones y viajeros y
+después se divide. Se agrupa además en tres niveles
+(corta, media y larga) para comparar territorios sin manejar el número exacto.
+
+Marcamos como atípica una fila si sus pernoctaciones se alejan más de tres
+desviaciones típicas de la media de su serie, o si su estancia media supera los
+30 días. Elegimos 30 días porque quien entra en un mes no puede generar más de
+unas 30 noches en ese mismo mes, así que un cociente mayor indica que el
+numerador incluye noches de personas que no cuentan como viajeros de ese mes
+(es un umbral inicial y revisable). Esto ocurre por cómo lo mide el INE: quien llega en
+diciembre y se marcha en febrero aporta pernoctaciones a diciembre, enero y
+febrero, pero solo cuenta como viajero en diciembre, el mes de entrada. En
+enero suma muchas noches sin sumar ningún viajero y la estancia media sale
+inflada sin que ningún dato sea erróneo. Afecta a 55 filas, 47 de ellas
+campings de residentes en el extranjero en Canarias, la Comunitat Valenciana y
+la Región de Murcia.
+
+Es importante destacar que no las eliminamos, las marcamos. 
+Son datos válidos y de series muy grandes, así
+que borrarlos alteraría en gran medida su distribución, su media y sus totales: se
+perdería, por ejemplo, el 33,6\,\% de las pernoctaciones de camping de
+Canarias en 2025. Además, dentro de su serie son meses normales, pues ninguna
+de esas 47 filas se aleja tres desviaciones de la media. La marca se guarda en
+la dimensión de calidad del dato junto con la de imputado, y cada fila queda
+como dato original, imputado, atípico o ambos; de este modo un análisis puede incluir o
+excluir los datos imputados con facilidad.
+
+\paragraph{Claves y carga.}
+Por último, la fila se prepara para la tabla de hechos. Esta no guarda nombres
+ni códigos, sino las \emph{claves} de cada dimensión: un número que identifica
+una fila de la dimensión (un mes, una CCAA, un tipo de alojamiento o un
+origen). Así, la información descriptiva de cada CCAA (nombre, población,
+coordenadas) se guarda una sola vez, en \cod{dim_ccaa}, y cada fila de hechos
+solo apunta a ella con su \cod{ccaa_key}. Sin claves, esos datos se repetirían
+en las 960 filas de cada CCAA. Cada fila de hechos sigue siendo única, pero por
+la combinación de sus claves (mes, CCAA, tipo y origen) y no por repetir la
+descripción. La clave del mes se calcula
+directamente (año por 100 más mes, por ejemplo 201601 para el mes de enero del año 2016). Las otras tres se
+buscan en la base de datos: la transformación consulta \cod{dim_tipo_alojamiento},
+\cod{dim_origen} y \cod{dim_ccaa} y obtiene \cod{tipo_key}, \cod{origen_key} y
+\cod{ccaa_key} a partir del código del tipo (HOT, APT, CAM o RUR), del origen
+(ESP o EXT) y del código INE. La clave de la CCAA no puede fijarse de antemano
+porque se genera automáticamente y cambia cada vez que se recarga la
+dimensión. Si una búsqueda falla, la fila no se descarta en silencio: la base
+de datos rechaza la inserción, porque las claves son obligatorias, y la carga
+se detiene con un error.
+
+La base de datos impide además que haya dos filas con el mismo grano (mes,
+CCAA, tipo y origen), así que una carga repetida se detecta en lugar de
+duplicar los datos. Cada transformación aporta 4.560 filas (19 CCAA, 120 meses
+y 2 orígenes) y las cuatro escriben en la misma tabla, cada una con su tipo de
+alojamiento: el resultado es una única tabla de hechos de 18.240 filas.
+
+\paragraph{Qué aporta al resto del proyecto.}
+El resultado es una tabla en la que los cuatro tipos de alojamiento comparten
+estructura y se pueden comparar y sumar. Cada fila indica si su valor es
+original del INE, completado por nosotros o atípico, así que cualquier análisis
+decide cuánto fiarse de lo tratado. Con ella se responden las preguntas sobre
+cómo se reparte la demanda entre CCAA y tipos de alojamiento y qué peso tienen
+los turistas extranjeros, y es la base de las pernoctaciones por habitante y de
+los datos que luego se transforman a RDF. Los ficheros de descuadres los
+reutiliza la validación final (T40).
+
+% =====================================================================
+\section{Transformación y enriquecimiento semántico}
+% Apartado 5 del enunciado.
+\presupuesto{1,5-2 páginas. Selección de datos desde
+  \cod{v_ocupacion_anual_ccaa}, modelado con schema.org, transformación a
+  RDF, enlace con Wikidata mediante \cod{owl:sameAs} y validación con
+  SPARQL.}
+
+% =====================================================================
+\section{Visualizaciones y conclusiones}
+% Apartado 6 del enunciado.
+\presupuesto{1-2 páginas. Mapa coroplético, evolución temporal,
+  respuesta a las preguntas P1-P3, limitaciones y trabajo futuro.}
+
+% =====================================================================
+% Referencias (no cuentan para el límite de 10 páginas)
+\clearpage
+\begin{thebibliography}{9}
+\bibitem{repo} Repositorio del proyecto:
+  \href{\urlrepo}{\urlrepo}.
+\bibitem{ine} INE, Encuestas de ocupación hotelera, de apartamentos,
+  de campings y de turismo rural (tablas 67190 a 67193).
+  \url{https://www.ine.es/dyngs/INEbase/es/categoria.htm?c=Estadistica_P&cid=1254735576863}
+\bibitem{wd} Wikidata Query Service. \url{https://query.wikidata.org/}
+\end{thebibliography}
+
+\end{document}

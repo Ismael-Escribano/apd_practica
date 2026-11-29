@@ -1,0 +1,98 @@
+% =====================================================================
+% memoria.sty — Estilo de la memoria de la práctica de APD
+% Uso: \usepackage{memoria} (tras \documentclass[a4paper,10pt]{article})
+% Define: portada, encabezado con autores, pie con nº de página,
+%         índice, tablas (booktabs), figuras y enlaces.
+% =====================================================================
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{memoria}[2026/11/29 Estilo de la memoria APD]
+
+% --- Idioma y codificación -------------------------------------------
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage[spanish,es-noshorthands]{babel}
+
+% --- Página ------------------------------------------------------------
+\RequirePackage[a4paper,top=2.6cm,bottom=2.3cm,left=2.2cm,right=2.2cm,
+                headheight=14pt]{geometry}
+\RequirePackage{microtype}
+\RequirePackage{setspace}
+\setstretch{1.05}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+
+% --- Colores, enlaces, tablas, figuras ---------------------------------
+\RequirePackage[table]{xcolor}
+\definecolor{uaazul}{RGB}{0,51,102}
+\definecolor{gris}{gray}{0.35}
+\RequirePackage{booktabs,array,tabularx}
+\RequirePackage{graphicx}
+\RequirePackage[font=small,labelfont=bf,skip=3pt]{caption}
+\RequirePackage{float}
+\RequirePackage{needspace}
+\RequirePackage{wrapfig}
+\RequirePackage{enumitem}
+\setlist{nosep,leftmargin=1.3em}
+\RequirePackage[hidelinks,colorlinks=true,linkcolor=uaazul,urlcolor=uaazul,
+                citecolor=uaazul]{hyperref}
+
+\addto\captionsspanish{\renewcommand{\tablename}{Tabla}}
+
+% --- Títulos de sección ------------------------------------------------
+\RequirePackage{titlesec}
+\titleformat{\section}{\large\bfseries\color{uaazul}}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{uaazul}}{\thesubsection}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{}{0em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}
+\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\titlespacing*{\subsubsection}{0pt}{6pt}{2pt}
+
+% --- Índice ------------------------------------------------------------
+\RequirePackage{tocloft}
+\renewcommand{\cftsecfont}{\bfseries}
+\renewcommand{\cftsecpagefont}{\bfseries}
+
+% --- Metadatos (se definen en el .tex) ---------------------------------
+\newcommand{\autores}{Autores}
+\newcommand{\setautores}[1]{\renewcommand{\autores}{#1}}
+\newcommand{\titulomemoria}{Título}
+\newcommand{\settitulomemoria}[1]{\renewcommand{\titulomemoria}{#1}}
+\newcommand{\urlrepo}{https://github.com/...}
+\newcommand{\seturlrepo}[1]{\renewcommand{\urlrepo}{#1}}
+
+% --- Encabezado y pie --------------------------------------------------
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{gris}\autores}
+\fancyhead[R]{\small\color{gris}APD · Turismo en España por CCAA}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% --- Portada -----------------------------------------------------------
+\newcommand{\portada}{%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    {\large Universidad de Alicante\\
+     Escuela Politécnica Superior\\
+     Grado en Ingeniería en Inteligencia Artificial\par}
+    \vspace{1.2cm}
+    {\large Adquisición y preparación de datos · Curso 2026-27\par}
+    \vspace{2.5cm}
+    {\Huge\bfseries\color{uaazul}\titulomemoria\par}
+    \vspace{1.5cm}
+    {\Large\autores\par}
+    \vspace{1.5cm}
+    {\large Fecha de entrega: 11 de diciembre de 2026\par}
+    \vspace{1cm}
+    {\large Repositorio: \href{\urlrepo}{\urlrepo}\par}
+    \vfill
+  \end{titlepage}}
+
+% --- Macros de texto ---------------------------------------------------
+\newcommand{\cod}[1]{\texttt{\detokenize{#1}}}   % código/identificadores
+\newcommand{\paso}[1]{\textit{#1}}               % nombre de un paso de PDI
+\newcommand{\presupuesto}[1]{\par\vspace{2pt}{\small\color{gris}\textit{[Espacio previsto: #1]}}\par}
