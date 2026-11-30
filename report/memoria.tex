@@ -12,7 +12,7 @@
 % --- Metadatos ---------------------------------------------------------
 \settitulomemoria{Turismo en España por Comunidad Autónoma:\\[4pt]
   almacén de datos, ETL con Pentaho y datos enlazados}
-\setautores{J., S., P., I.}  % TODO: nombres completos de los autores
+\setautores{J., Sergio Azorín., P., I.}  % TODO: nombres completos de los autores
 \seturlrepo{https://github.com/Ismael-Escribano/apd\_practica}  % TODO: enlace real
 
 \begin{document}
@@ -32,6 +32,123 @@
   fuentes elegidas (INE, Wikidata, CNIG), esquema en estrella con una
   única tabla de hechos y seis dimensiones, y justificación del diseño.}
 
+
+\subsection{Definición del proyecto}
+
+La temática seleccionada para este proyecto es el turismo en España.
+Se pretende estudiar la evolución de la ocupación turística en las
+comunidades y ciudades autónomas españolas durante el periodo
+2016--2025, teniendo en cuenta los diferentes tipos de alojamiento
+y el origen de los viajeros.
+
+\paragraph{Identificación del problema.}
+La información turística se encuentra distribuida entre diferentes
+conjuntos de datos, lo que dificulta su análisis conjunto y la
+comparación entre territorios. Se plantea el siguiente lienzo del
+problema (4W):
+
+\begin{itemize}
+    \item \textbf{Who:} administraciones públicas, empresas del sector
+    turístico, investigadores y ciudadanos interesados en el turismo.
+
+    \item \textbf{What:} necesidad de integrar información turística
+    procedente de diferentes fuentes para facilitar su análisis.
+
+    \item \textbf{Where:} comunidades y ciudades autónomas de España
+    durante el periodo 2016--2025.
+
+    \item \textbf{Why:} facilitar la identificación de tendencias
+    turísticas y proporcionar información útil para la planificación
+    y la toma de decisiones.
+\end{itemize}
+
+\paragraph{Objetivos y casos de uso.}
+El objetivo principal es construir un almacén de datos que centralice
+información turística procedente de distintas fuentes, garantizando
+su calidad y facilitando su explotación. Se plantean las siguientes
+preguntas de investigación:
+
+\begin{itemize}
+    \item \textbf{P1:} ¿Cómo se distribuye y evoluciona la demanda
+    turística entre las comunidades autónomas y los diferentes tipos
+    de alojamiento?
+
+    \item \textbf{P2:} ¿Qué peso tienen los viajeros extranjeros
+    respecto a los residentes en España en cada territorio?
+
+    \item \textbf{P3:} ¿Qué relación existe entre la actividad
+    turística, la población y el patrimonio cultural de los
+    diferentes territorios?
+\end{itemize}
+
+Como métricas de evaluación se consideran la cobertura geográfica
+(19 territorios), la cobertura temporal (120 meses), el porcentaje
+de valores ausentes, el número de registros incoherentes y duplicados,
+y la capacidad del almacén para responder a las preguntas planteadas.
+Se establece un volumen inicial esperado de 18.240 registros,
+correspondientes a todas las combinaciones de territorio, mes,
+tipo de alojamiento y origen de residencia.
+
+\subsection{Análisis y evaluación de las necesidades de datos}
+
+Para alcanzar los objetivos definidos se requieren datos
+cuantitativos, categóricos, temporales y geográficos. Las principales
+variables necesarias son el número de viajeros, las pernoctaciones,
+el tipo de alojamiento, el origen de los viajeros, la población y
+la información relativa al patrimonio cultural.
+
+\paragraph{Fuentes de datos seleccionadas.}
+Se han seleccionado diferentes fuentes públicas por su accesibilidad,
+carácter estructurado y relevancia para los objetivos del proyecto
+(Tabla~\ref{tab:fuentes}).
+
+\begin{table}[H]
+    \centering\small
+    \begin{tabular}{@{}p{4.2cm}p{10cm}@{}}
+        \toprule
+        \textbf{Fuente} & \textbf{Información obtenida} \\
+        \midrule
+        INE -- Ocupación turística &
+        Viajeros y pernoctaciones en hoteles, apartamentos
+        turísticos, campings y alojamientos rurales. \\
+
+        INE -- Población &
+        Población de las comunidades y ciudades autónomas. \\
+
+        Wikidata &
+        Identificadores, coordenadas geográficas y bienes
+        de interés cultural. \\
+
+        CNIG &
+        Información cartográfica de los territorios para
+        su representación geográfica. \\
+        \bottomrule
+    \end{tabular}
+    \caption{Fuentes de datos seleccionadas para el proyecto.}
+    \label{tab:fuentes}
+\end{table}
+
+Los datos tabulares se obtienen principalmente en formato CSV,
+facilitando su posterior procesamiento e integración mediante
+herramientas de extracción, transformación y carga (ETL).
+
+\paragraph{Requisitos de calidad.}
+Los datos deben cumplir una serie de requisitos de calidad:
+completitud, coherencia, ausencia de duplicados, integridad
+referencial y homogeneidad de formatos. Asimismo, resulta necesario
+unificar los identificadores territoriales, las categorías y la
+granularidad temporal de las diferentes fuentes.
+
+Se ha establecido una granularidad mensual para los datos de
+ocupación turística, diferenciando cuatro tipos de alojamiento
+y dos orígenes de residencia. No se ha considerado necesario
+generar conjuntos de datos ficticios, puesto que las fuentes
+seleccionadas proporcionan información suficiente para abordar
+los casos de uso planteados. Los valores ausentes se tratan
+durante la fase de preparación de datos, identificando aquellos
+que hayan sido imputados.
+\presupuesto{Sergi dice: Los dos primeros apartados ocupan 1.5 hojas, 
+si llegase a faltar espacio, es posible resumirlo aun más}
 % =====================================================================
 \section{Extracción, limpieza y carga con Pentaho}
 % Apartado 4 del enunciado.

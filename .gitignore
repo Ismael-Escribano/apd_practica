@@ -7,3 +7,10 @@ data/raw/ine_56944_*.csv
 
 # Latex
 report/build/*
+
+report/memoria.aux
+report/memoria.fdb_latexmk
+report/memoria.fls
+report/memoria.log
+report/memoria.out
+report/memoria.toc
