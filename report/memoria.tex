@@ -345,6 +345,210 @@ reutiliza la validación final (T40).
   RDF, enlace con Wikidata mediante \cod{owl:sameAs} y validación con
   SPARQL.}
 
+\subsection{Selección de los datos}
+
+Una vez finalizado el proceso de extracción, transformación y carga,
+se procede a transformar una parte de los datos almacenados en
+\cod{turismo_dw} a un modelo semántico basado en RDF
+(\emph{Resource Description Framework}). El objetivo es facilitar
+la interoperabilidad y reutilización de los datos, así como su
+integración con repositorios externos de conocimiento.
+
+Para ello, se ha utilizado la vista \cod{v_ocupacion_anual_ccaa}
+junto con la dimensión \cod{dim_ccaa}, obteniendo los datos de
+ocupación turística anual de las comunidades y ciudades autónomas
+durante el periodo 2016--2025.
+
+Mediante una consulta SQL se extraen los siguientes atributos:
+
+\begin{itemize}
+    \item Nombre y código ISO del territorio.
+    \item Identificador de Wikidata.
+    \item Coordenadas geográficas (latitud y longitud).
+    \item Año de la observación.
+    \item Número de viajeros y pernoctaciones.
+\end{itemize}
+
+Se ha decidido trabajar con datos agregados anualmente para reducir
+la complejidad del modelado semántico, manteniendo la posibilidad
+de estudiar la evolución temporal del turismo y realizar
+comparaciones entre territorios. Los datos seleccionados se
+exportan al fichero \cod{turismo.csv}.
+
+\subsection{Diseño del modelo semántico}
+
+Para representar la información se ha utilizado el vocabulario
+Schema.org, seleccionando las clases y propiedades que mejor se
+adaptan a la naturaleza de los datos turísticos.
+
+Se han definido tres clases principales:
+
+\begin{itemize}
+    \item \cod{schema:AdministrativeArea}: representa las comunidades
+    y ciudades autónomas.
+
+    \item \cod{schema:GeoCoordinates}: representa las coordenadas
+    geográficas de cada territorio.
+
+    \item \cod{schema:Observation}: representa las observaciones
+    estadísticas de viajeros y pernoctaciones correspondientes
+    a un territorio y periodo determinados.
+\end{itemize}
+
+En la Tabla~\ref{tab:propiedades_rdf} se recogen las propiedades
+utilizadas para describir y relacionar los recursos del grafo.
+
+\begin{table}[H]
+    \centering\small
+    \begin{tabular}{@{}p{0.38\linewidth}p{0.56\linewidth}@{}}
+        \toprule
+        \textbf{Propiedad} & \textbf{Finalidad} \\
+        \midrule
+        \cod{rdf:type} &
+        Definir la clase del recurso. \\
+        \cod{schema:name} &
+        Nombre del territorio. \\
+        \cod{schema:identifier} &
+        Código ISO del territorio. \\
+        \cod{schema:geo} &
+        Relación con las coordenadas geográficas. \\
+        \cod{schema:latitude} &
+        Latitud del territorio. \\
+        \cod{schema:longitude} &
+        Longitud del territorio. \\
+        \cod{schema:observationAbout} &
+        Territorio al que pertenece la observación. \\
+        \cod{schema:observationDate} &
+        Fecha de referencia de la observación. \\
+        \cod{schema:observationPeriod} &
+        Duración del periodo observado. \\
+        \cod{schema:variableMeasured} &
+        Variable medida en la observación. \\
+        \cod{schema:value} &
+        Valor numérico de la observación. \\
+        \cod{owl:sameAs} &
+        Enlace con una entidad de Wikidata. \\
+        \bottomrule
+    \end{tabular}
+    \caption{Propiedades utilizadas en el modelado semántico.}
+    \label{tab:propiedades_rdf}
+\end{table}
+
+Cada recurso dispone de un identificador URI único que permite
+describirlo y relacionarlo con otros recursos. En el caso de las
+observaciones estadísticas, el identificador está compuesto por
+el código ISO del territorio, el año y la variable medida.
+
+Este diseño permite que las observaciones de diferentes años
+hagan referencia al mismo recurso geográfico, evitando duplicar
+la información descriptiva de los territorios.
+
+\subsection{Transformación a RDF}
+
+La transformación se ha realizado mediante Python en un Jupyter
+Notebook, utilizando Pandas para la lectura del fichero CSV y
+RDFLib para la creación y manipulación del grafo RDF.
+
+La información se representa mediante tripletas de la forma
+sujeto-predicado-objeto, donde el sujeto identifica el recurso,
+el predicado indica una propiedad o relación y el objeto
+representa un valor u otro recurso.
+
+El proceso de transformación se divide en las siguientes etapas:
+
+\begin{enumerate}
+    \item Lectura de los datos del fichero \cod{turismo.csv}.
+    \item Creación del grafo RDF y definición de los espacios
+    de nombres.
+    \item Generación de los recursos correspondientes a los
+    territorios y sus coordenadas geográficas.
+    \item Vinculación de los territorios con Wikidata.
+    \item Generación de las observaciones estadísticas de
+    viajeros y pernoctaciones para cada territorio y año.
+    \item Exportación del grafo al fichero \cod{turismo.ttl}
+    en formato Turtle.
+\end{enumerate}
+
+Para identificar los recursos propios se ha utilizado el espacio
+de nombres provisional \url{https://example.org/turismo/}.
+
+Se generan dos observaciones estadísticas por cada combinación
+de territorio y año con ambas medidas disponibles: una para el
+número de viajeros y otra para el número de pernoctaciones.
+Ambas se relacionan con su correspondiente área administrativa
+mediante la propiedad \cod{schema:observationAbout}.
+
+\subsection{Enriquecimiento con Wikidata}
+
+Durante la transformación se han aprovechado los identificadores
+de Wikidata obtenidos previamente en la fase de adquisición de
+datos.
+
+Mediante la propiedad \cod{owl:sameAs} se establece una relación
+de equivalencia entre los recursos geográficos generados y sus
+correspondientes entidades de Wikidata. Por ejemplo, el recurso
+que representa Andalucía se vincula con la entidad \cod{Q5783}.
+
+De esta forma, los datos del proyecto quedan conectados con un
+repositorio externo de conocimiento, siguiendo los principios de
+\emph{Linked Data}. Esta vinculación facilita la identificación
+inequívoca de los territorios, la recuperación de información
+adicional y la integración con otros conjuntos de datos.
+
+No ha sido necesario realizar nuevas peticiones a Wikidata,
+puesto que los identificadores ya se encuentran almacenados en
+la dimensión \cod{dim_ccaa}.
+
+\subsection{Validación y exploración de los datos}
+
+Una vez generado el fichero RDF, se ha utilizado el notebook
+\cod{comprobacion_SPARQL.ipynb} para comprobar la estructura y
+explorar el contenido del grafo mediante consultas SPARQL.
+
+Las comprobaciones realizadas permiten contabilizar e identificar
+las clases, propiedades, áreas administrativas y entidades de
+Wikidata referenciadas mediante \cod{owl:sameAs}, además de
+obtener el número total de tripletas generadas.
+
+Los resultados obtenidos se muestran en la
+Tabla~\ref{tab:validacion_rdf}.
+
+\begin{table}[H]
+    \centering\small
+    \begin{tabular}{lr}
+        \toprule
+        \textbf{Indicador} & \textbf{Resultado} \\
+        \midrule
+        Clases distintas & 3 \\
+        Propiedades distintas & 12 \\
+        Áreas administrativas & 19 \\
+        Entidades de Wikidata referenciadas & 19 \\
+        Tripletas RDF generadas & 2.432 \\
+        \bottomrule
+    \end{tabular}
+    \caption{Resultados de la validación del grafo RDF.}
+    \label{tab:validacion_rdf}
+\end{table}
+
+Los resultados obtenidos son coherentes con el diseño semántico
+planteado. Se han identificado las tres clases y las doce
+propiedades seleccionadas, así como los 19 territorios españoles
+y 19 referencias distintas a entidades de Wikidata.
+
+Adicionalmente, se ha realizado una consulta SPARQL para recuperar
+las observaciones correspondientes al número de pernoctaciones,
+relacionándolas con sus respectivas comunidades autónomas y
+ordenándolas de forma descendente según su valor.
+
+La consulta devuelve 190 registros correspondientes a los 19
+territorios durante los diez años analizados. Los resultados se
+almacenan en un DataFrame de Pandas para facilitar su visualización.
+La consulta no distingue explícitamente el año de cada
+observación en la tabla resultante.
+
+Esta última comprobación demuestra que es posible recuperar y
+relacionar información turística directamente desde el grafo RDF,
+sin necesidad de acceder al almacén de datos relacional.
 % =====================================================================
 \section{Visualizaciones y conclusiones}
 % Apartado 6 del enunciado.
