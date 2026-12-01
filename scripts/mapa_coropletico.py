@@ -1,3 +1,13 @@
+"""
+Nota Ismael (01-12-2026):
+    Este script ha sido actualizado en "mapa_coropletico_w.py"
+    El nuevo script cambia la creación de visualizaciones (.png)
+    a visualizaciones interactivas (.html) para facilitar la
+    extracción de datos desde la misma.
+    He decidido no borrar este script ya que aunque su objetivo
+    es el mismo (generar visualizaciones), lo consigue con un
+    resultado distinto, que podría ser útil en un futuro.
+"""
 from pathlib import Path
 import geopandas as gpd
 import pandas as pd
