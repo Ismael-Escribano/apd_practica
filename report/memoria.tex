@@ -12,7 +12,7 @@
 % --- Metadatos ---------------------------------------------------------
 \settitulomemoria{Turismo en España por Comunidad Autónoma:\\[4pt]
   almacén de datos, ETL con Pentaho y datos enlazados}
-\setautores{J., Sergio Azorín., P., I.}  % TODO: nombres completos de los autores
+\setautores{José Francisco Hurtado, Sergio Azorín, Pablo Serna, Ismael Escribano}  % TODO: nombres completos de los autores
 \seturlrepo{https://github.com/Ismael-Escribano/apd\_practica}  % TODO: enlace real
 
 \begin{document}
@@ -554,6 +554,118 @@ sin necesidad de acceder al almacén de datos relacional.
 % Apartado 6 del enunciado.
 \presupuesto{1-2 páginas. Mapa coroplético, evolución temporal,
   respuesta a las preguntas P1-P3, limitaciones y trabajo futuro.}
+
+Ahora que se han realizado todas las transformaciones y validaciones necesarias
+sobre los datos, podemos visualizarlos y analizarlos.
+
+Como parte del análisis vamos a responder a las tres preguntas propuestas al inicio:
+
+\begin{itemize}
+    \item \textbf{P1:} ¿Cómo se distribuye y evoluciona la demanda
+    turística entre las comunidades autónomas y los diferentes tipos
+    de alojamiento?
+
+    \item \textbf{P2:} ¿Qué peso tienen los viajeros extranjeros
+    respecto a los residentes en España en cada territorio?
+
+    \item \textbf{P3:} ¿Qué relación existe entre la actividad
+    turística, la población y el patrimonio cultural de los
+    diferentes territorios?
+\end{itemize}
+
+Comenzemos por la pregunta 1: ¿Cómo se distribuye y evoluciona la demanda
+turística entre las comunidades autónomas y los diferentes tipos de alojamiento?
+
+La evolución turística es un tema interesante, ya que entre los años que analizamos se
+encuentra 2020, cuando sucedió la pandemia mundial del COVID-19. Esto impacta
+en gran medida a nuestro análisis y a la distribución de los datos.
+
+Al realizar un análisis sobre la evolución temporal de la demanda, podemos ver que desde
+el inicio de nuestros datos (2016) los valores se mantienen bastante estables, aunque con
+pequeñas subidas o bajadas, hasta 2019. Una vez llegamos al año de la pandemia los números
+se desploman. Comunidades donde llegaban a haber unos 12 millones de viajeros en el año
+anterior como, por ejemplo, las Islas Baleares pasan a tener menos de 2 millones y siendo
+la gran mayoría de estos nacionales.
+
+Tras este año, los números vuelven lentamente a recuperarse. En 2023 se recuperaron números
+de viajeros y pernoctaciones similares a los obtenidos antes de 2020. A partir de ahí, los viajeros
+han seguido subiendo hasta 2025, donde se obtienen valores de viajeros más altos que en la franja
+de 2016-2019.
+
+En cuanto a los tipos de alojamiento, no tenemos una clasificación por tipos como tal, pero
+sí que hemos analizado que las zonas rurales del país, como Extremadura o Navarra, reciben
+muchos menos viajeros que las zonas más modernizadas como Madrid o Cataluña. Además, las Islas,
+tanto las Baleares como las canarias también reciben una gran cantidad de viajeros. Algo que también
+hemos podido extraer es que los viajeros que van a las islas suelen hacerlo por más días que los
+que van a la península.
+
+
+Pasemos a la pregunta 2: ¿Qué peso tienen los viajeros extranjeros
+respecto a los residentes en España en cada territorio?
+
+Hemos realizado la comparación de viajeros nacionales contra viajeros extranjeros
+a lo largo de los años que comprenden nuestros datos y los resultados son similares a lo
+largo de estos.
+
+Generalmente, la gran mayoría de viajeros extranjeros se dirigen a Cataluña, Andalucía, Madrid,
+la Comunidad Valenciana y a las Islas Baleares y Canarias. Los viajeros extranjeros se centran
+en estos lugares con mayor atracción turística internacional y en los que hay buen temporal y costa.
+
+La cantidad de viajeros extranjeros que van al resto de España es muy pequeña en comparación
+con los que van a los lugares ya citados.
+
+En cambio, la distribución de los viajeros nacionales es más rica. Los principales destinos siguen
+siendo Cataluña, Andalucía, Madrid y la Comunidad Valenciana; pero en este caso los viajeros
+nacionales no se dirigen tanto a las islas.
+
+Además, los viajeros nacionales también visitan lugares como Castilla y León, Galicia, Aragón o
+el país Vasco con mayor frecuencia.
+
+Juntando ambos tipos de viajero, los lugares menos visitados serían Extremadura, Murcia y La Rioja.
+
+También hemos podido ver que en Cataluña, donde hay una gran cantidad de ambos tipos
+de viajero, se concentran más viajeros extranjeros que nacionales.
+
+
+Continuemos con la pregunta 3: ¿Qué relación existe entre la actividad
+turística, la población y el patrimonio cultural de los
+diferentes territorios?
+
+En una de nuestras visualizaciones hemos mostrado la cantidad de pernoctaciones de viajeros
+en cuanto a la cantidad de habitantes de la zona y el nivel de patrimonio de la misma.
+
+Los datos nos dicen que las únicas zonas que superan regularmente los 20 millones de
+pernoctaciones al año son Madrid, la Comunidad Valenciana, las Islas Baleares, Andalucía,
+Cataluña y las Islas canarias. Entre este grupo la zona con menos pernoctaciones es Madrid,
+que suele estar entre 20 y 40 millones, y las que más pernoctaciones tienen son las
+Islas Canarias, siendo la única región en superar los 100 millones de pernoctaciones al año.
+
+Es importante en este caso distinguir entre la cantidad de viajeros y las pernoctaciones. 
+Tener más viajeros no implica necesariamente más pernoctaciones. Todas las zonas mencionadas
+menos Cataluña y Andalucía tenían unos 14-15 millones de viajeros en 2025 mientras
+que Cataluña y Andalucía tenían entre 25 y 28 millones. Aún así, estas dos últimas
+regiones tienen unos 10-20 millones menos de pernoctaciones que las Islas Canarias 
+y una cantidad ligeramente superior a las Islas Baleares.
+
+Estos datos nos dicen que los viajeros que se dirigen a las Islas suelen tener una estancia
+más larga que los que se van a la península.
+
+El resto de regiones que no han sido nombradas todas estaban por debajo de los 20 millones de
+pernoctaciones con valores de viajeros por debajo de los 7 millones.
+
+En cuanto a el patrimonio cultural, parece ser importante aunque no necesario en todos los casos.
+
+Por ejemplo, de las zonas nombradas anteriormente, Canarias y Madrid tienen un nivel
+de patrimonio medio, mientras que las otras 4 tienen un nivel alto. Aún así Canarias supera al resto.
+
+También hay otras zonas como Castilla y León, aragón y Castilla-La-Mancha que tienen un
+nivel de patrimonio cultural alto y no reciben muchos viajeros.
+
+Es por esto que diríamos que tener algo de patrimonio cultural es importantea la hora de
+atraer viajeros, pero no es lo único necesario para ello. Atracciones turísticas y otros
+también juegan un papel importante.
+
+
 
 % =====================================================================
 % Referencias (no cuentan para el límite de 10 páginas)
