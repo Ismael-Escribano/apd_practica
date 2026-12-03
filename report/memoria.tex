@@ -158,6 +158,52 @@ si llegase a faltar espacio, es posible resumirlo aun más}
   de fuentes y \emph{binning}), \cod{T40_validacion} y el job
   \cod{J00_carga.kjb}.}
 
+Para iniciar las transformaciones, en primer lugar necesitamos tener unas dimensiones iniciales en nuestra base de datos, \cod{dim_tiempo} y \cod{dim_ccaa}, su nombre es suficientemente descriptivo, la primera contendrá todas las entradas de años o meses de los datos, y la segunda, contendrá la información relacionada con las CCAA. Este paso es necesario para tener la estructura inicial que utilizarán las transformaciones futuras.
+
+\paragraph{Dimensión de tiempo.}
+Para esta dimensión, generamos \textit{N} filas, donde esta \textit{N} es la cantidad de meses que tienen nuestros datos. En este caso, tenemos un histórico de datos de 10 años, por tanto tendremos $N = 10 \cdot 12 = 120 $ filas. Después aplicamos una fórmula para darle las columnas del año y del mes a cada fila (fila 1 $\rightarrow$ 01/2016, fila 120 $\rightarrow$ 12/2025). Utilizando estas dos columnas, generamos las claves primarias para la base de datos con formato <<AAAAMM>>.
+
+Para mejorar la calidad de los análisis futuros, añadimos columnas para mostrar el nombre del mes, el trimestre y la temporada, para este ultimo, hemos considerado los meses de Junio a Noviembre como temporada \textbf{Alta} y los meses de Marzo, Abril, Mayo y Octubre como temporada \textbf{Media}, los demás meses no comentados se consideran temporada \textbf{Baja}.
+
+Una vez todos los datos de tiempo están procesados, se cargan en la BBDD en la tabla \cod{dim_tiempo}.
+
+\paragraph{Dimensión de Comunidades Autónomas.}
+Para generar esta dimensión, aprovechamos los datos obtenidos del INE y Wikidata. Usaremos el INE para obtener el código interno que utilizan para cada CCAA además de su código ISO (por ejemplo, ES-AN para Andalucía), su nombre y la población. De Wikidata, aprovecharemos su código interno, su geolocalización y los Bienes de Interés Cultural (BIC) de cada CCAA.
+
+Sobre los datos de Wikidata, necesitamos primero realizar una limpieza, en primer lugar, se nos da una URI, y dentro de ella se encuentra el código interno, por tanto, con el uso de Expresiones Regulares (Regex) eliminamos todos los datos de la URI que no necesitamos. Por otro lado, la geolocalización viene en un formato <<Point(Latitud, Longitud)>>, nosotros utilizaremos las columnas \cod{latitud} y \cod{longitud}, para ello, utilizamos de nuevo Regex.
+
+Sobre los datos del INE, nos quedamos con los datos totales de la población (no tenemos en cuenta Sexo o Nacionalidad) y usamos únicamente los datos del 1 de enero, para cada CCAA. Después convertimos las fechas de una cadena de texto (1 de enero de 2016) a los números que necesitamos, además, el nombre de las CCAA aparecen junto a su código interno del INE, por tanto, usando Regex nos quedamos únicamente con el código.
+
+Finalmente, ordenamos las filas por CCAA de manera ascendiente según el código del INE y dentro de cada una, ordenamos según tiempo descendiente. Unimos los datos del INE y de Wikidata usando el ISO y mapeamos la población y BIC de cada CCAA a una salida de texto (por ejemplo, población $\ge$ 5M $\rightarrow$ <<Muy Grande>>) y por último, lo cargamos todo a la BBDD en la tabla \cod{dim_ccaa}.
+
+\paragraph{Validación de datos.}
+Para asegurarnos la calidad de los datos y detección de valores atípicos o inválidos, hemos diseñado una transformación dedicada a la validación de los datos después de realizar todas las transformaciones. Una vez leídos los datos necesarios para la verificación, detectamos si hay filas que cumplen alguna de las <<Reglas de Descarte>> (\ref{tab:reglas_descarte}), si alguno de los motivos se cumple para una fila, se marcará para su futura eliminación.
+
+A continuación, se detectan las filas a descartar, se exportan a un archivo de registro y se eliminan de la BBDD, después, se realiza una segunda comprobación para verificar su borrado. Se guardan registros sobre la validación realizada y si quedan errores, aborta la transformación.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}p{5.25cm}p{6.5cm}c@{}}
+\toprule
+Motivo & Condición & Filas eliminadas \\
+\midrule
+Falta una clave en alguna dimensión & Alguna de las seis dimensiones no tiene la fila a la que apunta la clave  & 0\\
+Negativos & Viajeros o pernoctaciones menores a 0 & 0 \\
+Pernoctaciones menores que viajeros & Ambas tienen datos y hay más viajeros que pernoctaciones & 2 \\
+Estancia media inferior a 1 día & Equivale a la regla anterior. \cod{estancia_media} $\le$ 0 & 2 \\
+Nivel de estancia incoherente & \cod{nivel_estancia} no corresponde a \cod{estancia_media} & 0 \\
+Estancia media incoherente & Distinta de \cod{pernoctaciones / viajeros} con una diferencia mayor a 0,02 & 0
+\\\bottomrule
+\end{tabular}
+\caption{Reglas de Descarte para eliminación de filas y cuantas filas se han eliminado.}
+\label{tab:reglas_descarte}
+\end{table}
+
+\paragraph{Orquestación de la transformación.}
+Para ejecutar todas estas transformaciones, la herramienta utilizada, Pentaho Data Integration (PDI), nos ofrece el uso de <<Jobs>>, en nuestro caso, el primer paso es realizar una limpieza de los datos actuales, si no realizamos este paso, todas las transformaciones darían error debido a filas duplicadas, después, ejecutamos las transformaciones T01, T02, T10 a T13, en ese orden, y finalmente, la validación (T40).
+
+El uso de <<Jobs>> nos permite una manera mucho más cómoda de ejecutar el ciclo completo de la extracción, limpieza y carga de datos, además de añadir pasos adicionales si es necesario, como es nuestro caso en la limpieza inicial de la BBDD.
+
 % ---------------------------------------------------------------------
 \subsection{Carga de la tabla de hechos (T10 a T13)}
 \label{sec:hechos}
