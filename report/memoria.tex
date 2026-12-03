@@ -28,9 +28,6 @@
 % =====================================================================
 \section{Temática, problema y diseño del almacén de datos}
 % Apartados 1, 2 y 3 del enunciado.
-\presupuesto{1,5-2 páginas. Temática y problema (4W, preguntas P1-P3),
-  fuentes elegidas (INE, Wikidata, CNIG), esquema en estrella con una
-  única tabla de hechos y seis dimensiones, y justificación del diseño.}
 
 
 \subsection{Definición del proyecto}
@@ -147,16 +144,13 @@ seleccionadas proporcionan información suficiente para abordar
 los casos de uso planteados. Los valores ausentes se tratan
 durante la fase de preparación de datos, identificando aquellos
 que hayan sido imputados.
-\presupuesto{Sergi dice: Los dos primeros apartados ocupan 1.5 hojas, 
-si llegase a faltar espacio, es posible resumirlo aun más}
+
 % =====================================================================
 \section{Extracción, limpieza y carga con Pentaho}
 % Apartado 4 del enunciado.
 
 \subsection{Dimensiones, validación y orquestación (T01, T02, T40 y J00)}
-\presupuesto{2 páginas. \cod{T01_dim_tiempo}, \cod{T02_dim_ccaa} (fusión
-  de fuentes y \emph{binning}), \cod{T40_validacion} y el job
-  \cod{J00_carga.kjb}.}
+
 
 Para iniciar las transformaciones, en primer lugar necesitamos tener unas dimensiones iniciales en nuestra base de datos, \cod{dim_tiempo} y \cod{dim_ccaa}, su nombre es suficientemente descriptivo, la primera contendrá todas las entradas de años o meses de los datos, y la segunda, contendrá la información relacionada con las CCAA. Este paso es necesario para tener la estructura inicial que utilizarán las transformaciones futuras.
 
@@ -385,10 +379,6 @@ reutiliza la validación final (T40).
 % =====================================================================
 \section{Transformación y enriquecimiento semántico}
 % Apartado 5 del enunciado.
-\presupuesto{1,5-2 páginas. Selección de datos desde
-  \cod{v_ocupacion_anual_ccaa}, modelado con schema.org, transformación a
-  RDF, enlace con Wikidata mediante \cod{owl:sameAs} y validación con
-  SPARQL.}
 
 \subsection{Selección de los datos}
 
@@ -597,8 +587,6 @@ sin necesidad de acceder al almacén de datos relacional.
 % =====================================================================
 \section{Visualizaciones y conclusiones}
 % Apartado 6 del enunciado.
-\presupuesto{1-2 páginas. Mapa coroplético, evolución temporal,
-  respuesta a las preguntas P1-P3, limitaciones y trabajo futuro.}
 
 Ahora que se han realizado todas las transformaciones y validaciones necesarias
 sobre los datos, podemos visualizarlos y analizarlos.
