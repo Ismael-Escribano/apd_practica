@@ -3,7 +3,12 @@
 Proyecto de la asignatura **Adquisición y preparación de datos**
 Grado en Ingeniería en Inteligencia Artificial · Escuela Politécnica Superior · Universidad de Alicante · Curso 2026-27
 
-**Autores:** _(J, S, P, I)_
+**Autores:** 
+- _José Francisco Hurtado_ | jfhv1@alu.ua.es
+- _Sergio Azorín_ | saj13@alu.ua.es
+- _Pablo Serna_ | pss81@alu.ua.es
+- _Ismael Escribano_ | ieo9@alu.ua.es
+
 **Fecha de entrega:** 11 de diciembre de 2026
 
 ---
@@ -15,15 +20,18 @@ Grado en Ingeniería en Inteligencia Artificial · Escuela Politécnica Superior
 3. [Apartado 2: Análisis y selección de datos](#3-apartado-2-análisis-y-selección-de-datos)
 4. [Apartado 3: Diseño del almacén de datos](#4-apartado-3-diseño-del-almacén-de-datos)
 5. [Apartado 4: Extracción, limpieza y carga (Pentaho)](#5-apartado-4-extracción-limpieza-y-carga-pentaho)
-6. [Estructura del repositorio](#6-estructura-del-repositorio)
-7. [Cómo reproducir el trabajo](#7-cómo-reproducir-el-trabajo)
-8. [Estado del proyecto](#8-estado-del-proyecto)
-9. [Fuentes y referencias](#9-fuentes-y-referencias)
-10. [Licencia](#10-licencia)
+6. [Apartado 5: Transformación y enriquecimiento semántico de datos](#6-apartado-5-transformación-y-enriquecimiento-semántico-de-datos)
+7. [Apartado 6: Visualizaciones](#7-apartado-6-visualizaciones)
+8. [Estructura del repositorio](#8-estructura-del-repositorio)
+9. [Cómo reproducir el trabajo](#9-cómo-reproducir-el-trabajo)
+10. [Estado del proyecto](#10-estado-del-proyecto)
+11. [Fuentes y referencias](#11-fuentes-y-referencias)
+12. [Licencia](#12-licencia)
 
 ---
 
-## 1. Resumen
+## 1. Resumen 
+[Volver al Índice](#índice)
 
 El proyecto integra estadísticas oficiales de ocupación turística de España (hoteles, apartamentos turísticos, campings y turismo rural), desagregadas por **Comunidad Autónoma (CCAA)** y mes, en un **almacén de datos MySQL**. Los datos se extraen, limpian, transforman y cargan con **Pentaho Data Integration (PDI)** y se enriquecen con **Wikidata** (identificadores, coordenadas y patrimonio cultural) y con los límites administrativos oficiales del **CNIG/IGN**.
 
@@ -32,6 +40,7 @@ El objetivo final es poder comparar la demanda turística entre territorios, rel
 ---
 
 ## 2. Apartado 1: Temática, problema y objetivos
+[Volver al Índice](#índice)
 
 ### Temática
 **Turismo**: demanda y oferta turística en España, analizada de forma comparativa entre Comunidades Autónomas.
@@ -77,6 +86,7 @@ No existe una visión integrada, actualizada y comparable de cómo se distribuye
 ---
 
 ## 3. Apartado 2: Análisis y selección de datos
+[Volver al Índice](#índice)
 
 ### Necesidades de datos
 
@@ -226,6 +236,7 @@ CCAA con su código INE y su código ISO 3166-2:
 ---
 
 ## 4. Apartado 3: Diseño del almacén de datos
+[Volver al Índice](#índice)
 
 Modelo en **estrella**: una única tabla de hechos (`fact_ocupacion`) que contiene solo claves ajenas y medidas numéricas, rodeada de seis dimensiones con los atributos descriptivos y categóricos.
 
@@ -473,6 +484,7 @@ Precauciones: las vistas incluyen todas las filas, también las imputadas y atí
 ---
 
 ## 5. Apartado 4: Extracción, limpieza y carga (Pentaho)
+[Volver al Índice](#índice)
 
 Herramienta: **Pentaho Data Integration (PDI, Kettle) 10.2 Community**. El ETL son seis transformaciones (`.ktr`) y un job (`.kjb`) que las ejecuta en orden y carga las siete tablas de `turismo_dw`. Todo se hace en PDI; no se usa Python en el ETL.
 
@@ -1063,6 +1075,7 @@ data-integration\Kitchen.bat /file:kettle\J00_carga.kjb /level:Basic   # Windows
 
 ---
 ## 6. Apartado 5: Transformación y enriquecimiento semántico de datos
+[Volver al Índice](#índice)
 
 En esta última fase del proyecto se realiza una transformación de los datos almacenados en el almacén de datos `turismo_dw` a un modelo semántico basado en RDF (*Resource Description Framework*). El objetivo es facilitar la interoperabilidad, reutilización y vinculación de nuestros datos con repositorios externos de conocimiento.
 
@@ -1264,45 +1277,68 @@ Esta consulta permite demostrar la utilidad de la transformación semántica, ya
 
 En definitiva, esta fase permite comprobar la coherencia estructural del grafo generado, verificar la presencia de las referencias a Wikidata y demostrar la posibilidad de explotar los datos mediante consultas SPARQL.
 
+---
 
-## 7. Estructura del repositorio
+## 7. Apartado 6: Visualizaciones
+[Volver al Índice](#índice)
+
+> [!Warning]
+> WIP
+
+
+---
+
+## 8. Estructura del repositorio
+[Volver al Índice](#índice)
 
 ```
 .
 ├── README.md
 ├── LICENSE
+├── requirements.txt     # Dependencias para los scripts de Python
 ├── data/
 │   ├── raw/             # descargas originales + ccaa_codigos.csv + registro de descargas
 │   └── clean/           # CSV limpios generados por el ETL
 ├── docs/
+│   ├── visualizaciones/ # mapas y gráficas (apartado 6)
 │   ├── diseno_conceptual.drawio · .drawio.svg · .drawio.png
 │   ├── diseno_logico.drawio · .drawio.svg · .drawio.png
 │   ├── almacen_turismo.mwb                       # modelo de MySQL Workbench
-│   ├── almacen_turismo_fisico_completo.png · .svg · .pdf  # diagrama EER exportado
-│   └── memoria.pdf
+│   └── almacen_turismo_fisico_completo.png · .svg · .pdf  # diagrama EER exportado
 ├── scripts/
 │   ├── descargar_fuentes.py   # descarga INE y Wikidata
-│   └── preparar_geometrias.py # shapefiles CNIG → data/clean/ccaa.geojson
+│   ├── preparar_geometrias.py # shapefiles CNIG → data/clean/ccaa.geojson
+│   ├── mapa_coropletico_w.py  # creación mapa coropletico para P2
+│   ├── visualizacion_p1.py    # creación gráficas para P1
+│   └── visualización_p3.py    # creación gráficas para P3
+├── report/
+│   └── memoria.tex · .sty · .pdf
 ├── sql/
-│   └── 01_crear_almacen_turismo.sql
+│   ├── 01_crear_almacen_turismo.sql
+│   ├── script_p1_alojamientos.sql
+│   ├── script_p3_patrimonio.sql
+│   └── script_mapa_coropletico.sql
 ├── kettle/
 │   ├── T01_dim_tiempo.ktr
 │   ├── T02_dim_ccaa.ktr
 │   ├── T10_eoh.ktr · T11_eoap.ktr · T12_eoac.ktr · T13_eotr.ktr
 │   ├── T40_validacion.ktr
 │   └── J00_carga.kjb
-├── rdf/                 # tripletas schema.org (apartado 5)
-└── visualizaciones/     # mapas y gráficas (apartado 6)
+└── rdf/                 # tripletas schema.org (apartado 5)
+    ├── transformar_datos.ipynb
+    ├── comprobacion_SPARQL.ipynb
+    └── turismo.ttl
 ```
 
 ---
 
-## 8. Cómo reproducir el trabajo
+## 9. Cómo reproducir el trabajo
+[Volver al Índice](#índice)
 
 **Requisitos:**
 - [Pentaho Data Integration (Community Edition)](https://pentaho-public.atlassian.net/wiki/spaces/COM/overview?mode=global) y la versión de Java que exija.
 - MySQL 8 y MySQL Workbench.
-- Python 3.8 o superior. El script de descarga no tiene dependencias; el de geometrías necesita `pip install pyshp shapely`.
+- Python 3.8 o superior. Se necesita descargar las dependencias usando `pip install -r requirements.txt`.
 - Conector JDBC de MySQL (`mysql-connector-j-*.jar`) copiado en `data-integration/lib` (reiniciar Spoon).
 
 **Pasos:**
@@ -1329,21 +1365,23 @@ ORDER BY t.anio, pernoctaciones DESC;
 
 ---
 
-## 9. Estado del proyecto
+## 10. Estado del proyecto
+[Volver al Índice](#índice)
 
 - [x] **Apartado 1:** temática, problema, 4W, objetivos, casos de uso y métricas
 - [x] **Apartado 2:** necesidades de datos, selección y descarga de todos los datasets
 - [x] **Apartado 3:** diseño conceptual, lógico (draw.io) y físico (MySQL Workbench), script SQL ejecutado en MySQL 8 y justificación
 - [x] **Apartado 4:** transformaciones T01 a T40 y job J00 de Pentaho, ejecutados y verificados
-- [ ] **Apartado 5:** transformación a tripletas schema.org y enlace con Wikidata
-- [ ] **Apartado 6:** dos visualizaciones (mapa coroplético y evolución temporal)
+- [x] **Apartado 5:** transformación a tripletas schema.org y enlace con Wikidata
+- [ ] **Apartado 6:** Visualizaciones (mapa coroplético y evolución temporal)
 - [ ] **Apartado 7:** memoria (máximo 10 páginas)
 - [ ] **Apartado 8:** repositorio final, licencia y referencias
 - [ ] **Exposición y defensa:** 18 de diciembre de 2026 (fecha prevista, pendiente de confirmar)
 
 ---
 
-## 10. Fuentes y referencias
+## 11. Fuentes y referencias
+[Volver al Índice](#índice)
 
 **Estadística oficial**
 - INE, [Hostelería y turismo (INEbase)](https://www.ine.es/dyngs/INEbase/es/categoria.htm?c=Estadistica_P&cid=1254735576863)
@@ -1364,12 +1402,14 @@ ORDER BY t.anio, pernoctaciones DESC;
 **Herramientas**
 - [Pentaho Community Wiki](https://pentaho-public.atlassian.net/wiki/spaces/COM/overview?mode=global)
 - [draw.io](https://www.drawio.com/) y [MySQL Workbench](https://www.mysql.com/products/workbench/)
+- [Plotly](https://plotly.com)
 
 **Material de la asignatura:** enunciado de la práctica y presentaciones de Pentaho (introducción y extracción de datos), Adquisición y preparación de datos, Universidad de Alicante.
 
 ---
 
-## 10. Licencia
+## 12. Licencia
+[Volver al Índice](#índice)
 
 El código y la documentación del proyecto se distribuyen bajo licencia **MIT** (véase el fichero [`LICENSE`](LICENSE)).
 
