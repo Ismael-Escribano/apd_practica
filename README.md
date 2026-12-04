@@ -49,7 +49,7 @@ El objetivo final es poder comparar la demanda turística entre territorios, rel
 No existe una visión integrada, actualizada y comparable de cómo se distribuye la demanda turística entre las CCAA, ni de cómo esa distribución se relaciona con el tipo de alojamiento, el perfil del turista (procedencia) y la riqueza patrimonial de cada territorio. Esto dificulta la planificación turística, tanto pública como privada.
 
 ### Preguntas de investigación
-1. ¿Cómo se distribuye y evoluciona la demanda turística (viajeros, pernoctaciones y estancia media) entre las CCAA y segúnn el tipo de alojamiento (hotel, apartamento, camping, turismo rural) durante 2016-2025?
+1. ¿Cómo se distribuye y evoluciona la demanda turística (viajeros, pernoctaciones y estancia media) entre las CCAA y según el tipo de alojamiento (hotel, apartamento, camping, turismo rural) durante 2016-2025?
 2. ¿Qué peso tienen los viajeros residentes en el extranjero frente a los residentes en España en cada CCAA, y ha cambiado entre 2016 y 2025?
 3. ¿Las CCAA con más patrimonio cultural reconocido concentran también más demanda turística?
 
