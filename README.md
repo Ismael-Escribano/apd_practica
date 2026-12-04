@@ -49,8 +49,8 @@ El objetivo final es poder comparar la demanda turística entre territorios, rel
 No existe una visión integrada, actualizada y comparable de cómo se distribuye la demanda turística entre las CCAA, ni de cómo esa distribución se relaciona con el tipo de alojamiento, el perfil del turista (procedencia) y la riqueza patrimonial de cada territorio. Esto dificulta la planificación turística, tanto pública como privada.
 
 ### Preguntas de investigación
-1. ¿Cómo se distribuye la demanda turística (pernoctaciones, ocupación, estancia media) entre las CCAA y qué papel juega el tipo de alojamiento (hotel, apartamento, camping, turismo rural)?
-2. ¿Ha cambiado la composición de la demanda (turista residente en España frente a residente en el extranjero) por CCAA en los últimos años?
+1. ¿Cómo se distribuye y evoluciona la demanda turística (viajeros, pernoctaciones y estancia media) entre las CCAA y segúnn el tipo de alojamiento (hotel, apartamento, camping, turismo rural) durante 2016-2025?
+2. ¿Qué peso tienen los viajeros residentes en el extranjero frente a los residentes en España en cada CCAA, y ha cambiado entre 2016 y 2025?
 3. ¿Las CCAA con más patrimonio cultural reconocido concentran también más demanda turística?
 
 ### Lienzo del problema (4W)
@@ -268,7 +268,7 @@ Diagrama editable: [`docs/diseno_logico.drawio`](docs/diseno_logico.drawio) (dra
 
 ### Las dimensiones «nivel de estancia» y «calidad del dato»
 
-Estas dos dimensiones no vienen del INE: las crea el ETL para describir cada fila de la tabla de hechos. Es posible que causen confundisión, así que conviene explicarlas detenidamente:
+Estas dos dimensiones no vienen del INE: las crea el ETL para describir cada fila de la tabla de hechos. Es posible que causen confusión, así que conviene explicarlas detenidamente:
 
 | | Nivel de estancia | Calidad del dato |
 |---|---|---|
@@ -979,7 +979,7 @@ Ninguna supera \|z\| = 3 y solo una supera 2: son meses normales de sus series, 
 
 - *Peso de cada fila.* Cada fila es una CCAA concreta en un mes concreto, no el total de España. Pesa mucho porque esas series son grandes: en los meses de invierno afectados, el camping de la Comunitat Valenciana con residentes en el extranjero suma entre 190.000 y 263.000 pernoctaciones al mes. Y en las CCAA pequeñas, pocas filas bastan para alterar el total anual.
 
-**3. Alternativa descartada: eliminar las filas con estancia media superior a 30 días.** Afectaría a 55 filas, con 62.766 viajeros y 2.620.965 pernoctaciones. Al ser datos válidos del INE, se infravaloraría la demanda, sobre todo la de residentes en el extranjero (56 de las 57 filas que se eliminaban en esa versión eran de ese origen y 48 eran de camping). Estas son las pernoctaciones de camping (todos los orígenes) que se perderían, calculadas sobre `fact_ocupacion`:
+**3. Alternativa descartada: eliminar las filas con estancia media superior a 30 días.** Afectaría a 55 filas, con 62.766 viajeros y 2.620.965 pernoctaciones. Al ser datos válidos del INE, se infravaloraría la demanda, sobre todo la de residentes en el extranjero. Estas son las pernoctaciones de camping (todos los orígenes) que se perderían, calculadas sobre `fact_ocupacion`:
 
 | Año | CCAA | Pernoctaciones | Sin las filas > 30 días | % perdido |
 |---|---|---|---|---|

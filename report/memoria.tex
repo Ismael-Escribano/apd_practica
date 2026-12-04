@@ -164,7 +164,7 @@ Una vez todos los datos de tiempo están procesados, se cargan en la BBDD en la 
 \paragraph{Dimensión de Comunidades Autónomas.}
 Para generar esta dimensión, aprovechamos los datos obtenidos del INE y Wikidata. Usaremos el INE para obtener el código interno que utilizan para cada CCAA además de su código ISO (por ejemplo, ES-AN para Andalucía), su nombre y la población. De Wikidata, aprovecharemos su código interno, su geolocalización y los Bienes de Interés Cultural (BIC) de cada CCAA.
 
-Sobre los datos de Wikidata, necesitamos primero realizar una limpieza, en primer lugar, se nos da una URI, y dentro de ella se encuentra el código interno, por tanto, con el uso de Expresiones Regulares (Regex) eliminamos todos los datos de la URI que no necesitamos. Por otro lado, la geolocalización viene en un formato <<Point(Latitud, Longitud)>>, nosotros utilizaremos las columnas \cod{latitud} y \cod{longitud}, para ello, utilizamos de nuevo Regex.
+Sobre los datos de Wikidata, necesitamos primero realizar una limpieza, en primer lugar, se nos da una URI, y dentro de ella se encuentra el código interno, por tanto, con el uso de Expresiones Regulares (Regex) eliminamos todos los datos de la URI que no necesitamos. Por otro lado, la geolocalización viene en un formato <<Point(Longitud, Latitud)>>, nosotros utilizaremos las columnas \cod{longitud} y \cod{latitud}, para ello, utilizamos de nuevo Regex.
 
 Sobre los datos del INE, nos quedamos con los datos totales de la población (no tenemos en cuenta Sexo o Nacionalidad) y usamos únicamente los datos del 1 de enero, para cada CCAA. Después convertimos las fechas de una cadena de texto (1 de enero de 2016) a los números que necesitamos, además, el nombre de las CCAA aparecen junto a su código interno del INE, por tanto, usando Regex nos quedamos únicamente con el código.
 
@@ -184,7 +184,7 @@ Motivo & Condición & Filas eliminadas \\
 Falta una clave en alguna dimensión & Alguna de las seis dimensiones no tiene la fila a la que apunta la clave  & 0\\
 Negativos & Viajeros o pernoctaciones menores a 0 & 0 \\
 Pernoctaciones menores que viajeros & Ambas tienen datos y hay más viajeros que pernoctaciones & 2 \\
-Estancia media inferior a 1 día & Equivale a la regla anterior. \cod{estancia_media} $\le$ 0 & 2 \\
+Estancia media inferior a 1 día & Equivale a la regla anterior. \cod{estancia_media} < 1 & 2 \\
 Nivel de estancia incoherente & \cod{nivel_estancia} no corresponde a \cod{estancia_media} & 0 \\
 Estancia media incoherente & Distinta de \cod{pernoctaciones / viajeros} con una diferencia mayor a 0,02 & 0
 \\\bottomrule
