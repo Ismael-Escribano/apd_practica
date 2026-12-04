@@ -1282,9 +1282,143 @@ En definitiva, esta fase permite comprobar la coherencia estructural del grafo g
 ## 7. Apartado 6: Visualizaciones
 [Volver al Índice](#índice)
 
-> [!Warning]
-> WIP
+En esta fase se desarrollan las visualizaciones necesarias para responder a las tres preguntas de investigación del proyecto indicadas en [Apartado 1](#2-apartado-1-temática-problema-y-objetivos) a partir de los datos almacenados en `turismo_dw`.
 
+### 7.1. Enfoque visual y arquitectura modular
+
+Para la generación de las visualizaciones, hemos decidido fijar un enfoque de interactividad, principalmente, permitirnos ver la evolución año por año y poder analizar de manera más precisa gracias a incrustar valores exactos a los gráficos sin saturarlos visualmente con una gran cantidad de datos. Además, para evitar tener un script que se encargue de todo, se ha decidido separar todos los archivos necesarios (Consulta SQL, Script Python y HTML final) para cada visualización.
+
+Debido a este enfoque complejo, no es posible usar librerias simples como **Matplotlib** ya que nos daría gráficos estáticos, por tanto hemos decidido utilizar la herramienta **Plotly** (`plotly.express` y `plotly.graph_objects`), que junto a su integración con Python, hemos podido generar archivos `.html` que contienen la arquitectura necesaria para todos nuestros requisitos. En cuanto a la modularidad, cada consulta solicita los datos necesarios para su visualización, cada script tiene sus funciones de cargado y procesado de datos y generación de gráficos.
+
+Esta solución ofrece:
+
+- **Interactividad nativa:** cuadros emergentes (*hover*) con cifras exactas e indicadores derivados al situar el cursor sobre cada territorio o categoría.
+- **Dimensión temporal completa (2016-2025):** controles deslizantes (`animation_frame="anio"`) y series históricas con escalas fijas (`range_x`, `range_y`, `range_color`) para evitar distorsiones visuales al cambiar de año.
+- **Modularidad y baja complejidad:** cada pregunta se resuelve mediante un flujo especifico compuesto de una consulta SQL (dentro de `sql/`) y un script de Python (dentro de `scripts/`) que desembocan a uno o más archivos `.html` con las visualizaciones buscadas (dentro de `docs/visualizations/`).
+
+| Pregunta | Consulta SQL | Script Python | Tipo de visualización | Salida generada |
+|---|---|---|---|---|
+| **P1** | `script_p1_alojamientos.sql` | `visualizacion_p1.py` | Barras horizontales apiladas + Áreas apiladas con desplegable por CCAA | `p1_distribucion_ccaa.html` `p1_evolucion_temporal.html` |
+| **P2** | `script_mapa_coropletico.sql` | `mapa_coropletico_w.py` | Mapa coroplético interactivo por año | `mapa_totales.html` `mapa_nacionales.html` `mapa_extranjeros.html` |
+| **P3**  | `script_p3_patrimonio.sql` | `visualización_p3.py` | Gráfico de burbujas multidimensional | `p3_poblacion_patrimonio.html` |
+
+> **Criterio sobre la calidad de los datos en las visualizaciones:** Las consultas SQL obtienen todos las filas válidas, sin importar `dim_calidad_dato`, por tanto conservamos todos los valores considerados válidos (los inválidos han sido borrados en T40)
+
+---
+
+### 7.2. P1: Distribución y evolución de la demanda por CCAA y tipo de alojamiento
+
+#### Decisiones metodológicas
+1. **Elección de `pernoctaciones` como métrica principal:** aunque registramos `viajeros` y `pernoctaciones`, para las barras y áreas apiladas hemos decidido seleccionar `pernoctaciones` ya que si un mismo viajero se aloja en dos tipos de alojamiento diferentes el INE lo contabiliza como dos viajeros, mientras que las pernoscationes son siempre aditivas y reflejan la demanda real turística, aun así, en los _hover_ también se añade `viajeros` y `estancia_media`.
+2. **Separación en dos gráficas complementarias:** combinar simultáneamente 19 territorios, 4 tipos de alojamiento y 10 años en un único gráfico provocaría saturación visual, por ello, se ha dividido en dos vistas especializadas:
+   - **Gráfico 1 (`p1_distribucion_ccaa.html`):** barras horizontales apiladas (`px.bar`) con las CCAA ordenadas por volumen en 2025 y selector de año (2016–2025), orientado a comparar el ranking territorial y la especialización por alojamiento.
+   - **Gráfico 2 (`p1_evolucion_temporal.html`):** áreas apiladas (`go.Scatter` con `stackgroup="one"`) a lo largo de 2016–2025 con un menú desplegable (`updatemenus`) que permite alternar entre **Total España** y cada una de las 19 CCAA, orientado a ver la evolución a lo largo del tiempo del turísmo en una CCAA específica o en todo el territorio español.
+3. **Tratamiento de datos sin publicación oficial:** Ceuta (`ccaa_key = 18`) y Melilla (`ccaa_key = 19`) presentan `NULL` en los alojamientos extrahoteleros (`APT`, `CAM`, `RUR`) al no ser publicados por el INE. En Python se asignas a `0` únicamente a efectos de representación gráfica apilada, evitando divisiones por cero al calcular la estancia media.
+
+#### Consulta SQL (`sql/script_p1_alojamientos.sql`)
+
+```sql
+SELECT
+    tiempo_key DIV 100 AS anio,
+    ccaa_key,
+    tipo_key,
+    SUM(pernoctaciones) AS total_pernoctaciones,
+    SUM(viajeros) AS total_viajeros
+FROM fact_ocupacion
+GROUP BY tiempo_key DIV 100, ccaa_key, tipo_key
+ORDER BY anio, ccaa_key, tipo_key;
+```
+La consulta devuelve **760 filas** (10 años $\times$ 19 territorios $\times$ 4 tipos de alojamiento), a partir de las cuales `visualizacion_p1.py` calcula también el agregado nacional (*Total España*) para el desplegable de evolución temporal.
+
+#### Ejemplo visualización `p1_distribucion_ccaa.html` (2025)
+
+![Pernoctaciones por CCAA en 2025](docs/visualizations/pernoctaciones_por_ccaa_2025.png)
+
+### Ejemplo visualización `p1_evolucion_temporal.html`
+
+![Evolución temporal del turísmo en toda España en 2025](docs/visualizations/evolucion_total_2025.png)
+
+
+---
+
+### 7.3. P2: Distribución territorial y procedencia de los viajeros
+
+#### Diseño cartográfico
+
+Para analizar el peso de los viajeros residentes en España frente a los residentes en el extranjero por territorio, se ha utilizado un mapa coroplético inicial hacia una versión interactiva con `px.choropleth`:
+
+- **Conciliación geográfica:** las claves `ccaa_key` del almacén y los polígonos administrativos se normalizan a códigos **ISO** (`ES-AN`, `ES-CT`, etc.), agrupando Ceuta y Melilla (`ES-CEML`) cuando la capa cartográfica las representa conjuntamente. Para facilitar la lectura visual en un único encuadre, la geometría de **Canarias (`ES-CN`)** se traslada mediante `shapely.affinity.translate` (`xoff=6.5, yoff=5.5`) a un recuadro próximo a la península.
+- **Parametrización por origen (`ORIGEN`):** el script permite generar con la misma estructura mapas independientes para el total de viajeros (`ORIGEN = None`), residentes en España (`ORIGEN = 1`) y residentes en el extranjero (`ORIGEN = 2`).
+- **Escala común:** el rango cromático (`YlOrRd`) se fija entre el mínimo y el máximo global de toda la serie 2016–2025 (`range_color=[vmin, vmax]`), permitiendo observar tanto el reparto de turístas como la caída generalizada de 2020–2021.
+
+#### Consulta SQL (`sql/script_mapa_coropletico.sql`)
+
+```sql
+SELECT
+    tiempo_key DIV 100 AS anio,
+    ccaa_key,
+    origen_key,
+    SUM(viajeros) AS total_viajeros
+FROM fact_ocupacion
+GROUP BY tiempo_key DIV 100, ccaa_key, origen_key
+ORDER BY anio, ccaa_key, origen_key;
+```
+La consulta devuelve **380 filas** (10 años $\times$ 19 territorios $\times$ 2 tipos de viajero).
+
+#### Ejemplo `mapa_extranjeros.html` (2016 vs 2025) 
+
+![Evolución 2016 vs 2025 turístas extranjeros por CCAA](docs/visualizations/Extranjeros_comparacion_mapa_coropletico.png)
+
+---
+
+### 7.4. P3: Relación entre actividad turística, población y patrimonio cultural
+
+#### Selección del gráfico y codificación visual
+
+Aunque inicialmente las gráficas de P1 intregrarían los datos para responder P3, se ha decidido generar un flujo separado, en primer lugar, para seguir la misma metodología en todos los casos y en segundo lugar, porqué no hemos conseguido encontrar una distribución visual que permita tantos datos sin una saturación visual o muchas subgráficas.
+
+Por tanto, se optó por un **gráfico de burbujas interactivo (`px.scatter`)** por su capacidad para integrar las dimensiones de manera efectiva y visualmente agradable:
+
+- **Eje X:** población de referencia (`habitantes_ref`).
+- **Eje Y:** actividad turística medida en `total_pernoctaciones`.
+- **Tamaño de burbuja:** número de Bienes de Interés Cultural (`n_bic`).
+- **Color:** categoría patrimonial (`nivel_patrimonio`: `Alto`, `Medio`, `Bajo`).
+- **Indicador contextual en *hover*:** además de los valores absolutos y `total_viajeros`, se calcula la **presión turística** (`total_pernoctaciones / habitantes_ref`) para normalizar el impacto turístico respecto al tamaño demográfico.
+
+#### Consulta SQL (`sql/script_p3_patrimonio.sql`)
+
+```sql
+SELECT
+    f.tiempo_key DIV 100 AS anio,
+    c.ccaa_key,
+    c.codigo_iso,
+    c.nombre AS comunidad,
+    c.habitantes_ref,
+    c.poblacion_fecha_ref,
+    c.nivel_poblacion,
+    c.n_bic,
+    c.nivel_patrimonio,
+    SUM(f.pernoctaciones) AS total_pernoctaciones,
+    SUM(f.viajeros) AS total_viajeros
+FROM fact_ocupacion f
+INNER JOIN dim_ccaa c ON f.ccaa_key = c.ccaa_key
+GROUP BY
+    f.tiempo_key DIV 100,
+    c.ccaa_key,
+    c.codigo_iso,
+    c.nombre,
+    c.habitantes_ref,
+    c.poblacion_fecha_ref,
+    c.nivel_poblacion,
+    c.n_bic,
+    c.nivel_patrimonio
+ORDER BY anio, c.ccaa_key;
+```
+La consulta devuelve **190 filas** (10 años $\times$ 19 territorios), a partir de las cuales `visualizacion_p3.py` calcula también la presión turística (pernoctaciones por habitante).
+
+#### Ejemplo visualización `p3_poblacion_patrimonio.html` (2025)
+
+![Relación entre actividar turística, población y patrimonio cultural por CCAA en 2025](docs/visualizations/poblacion_patrimonio.png)
 
 ---
 
@@ -1300,7 +1434,7 @@ En definitiva, esta fase permite comprobar la coherencia estructural del grafo g
 │   ├── raw/             # descargas originales + ccaa_codigos.csv + registro de descargas
 │   └── clean/           # CSV limpios generados por el ETL
 ├── docs/
-│   ├── visualizaciones/ # mapas y gráficas (apartado 6)
+│   ├── visualizations/ # mapas y gráficas (apartado 6)
 │   ├── diseno_conceptual.drawio · .drawio.svg · .drawio.png
 │   ├── diseno_logico.drawio · .drawio.svg · .drawio.png
 │   ├── almacen_turismo.mwb                       # modelo de MySQL Workbench
