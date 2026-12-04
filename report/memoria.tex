@@ -92,17 +92,17 @@ Algunos casos de uso en los que se podría aplicar este almacén:
 
 \begin{itemize}
 
-    \item Un técnico de una consejería de turismo consulta la 
-    evolución de pernoctaciones de su CCAA por tipo de 
-    alojamiento para justificar una campaña de promoción 
+    \item Un técnico de una consejería de turismo consulta la
+    evolución de pernoctaciones de su CCAA por tipo de
+    alojamiento para justificar una campaña de promoción
     fuera de temporada alta.
 
-    \item Una empresa hotelera analiza en qué CCAA ha 
-    crecido más la demanda de apartamentos o turismo rural 
+    \item Una empresa hotelera analiza en qué CCAA ha
+    crecido más la demanda de apartamentos o turismo rural
     para valorar una expansión.
 
-    \item Un ciudadano o periodista de datos compara, en un 
-    mapa interactivo, qué comunidades reciben más turismo en 
+    \item Un ciudadano o periodista de datos compara, en un
+    mapa interactivo, qué comunidades reciben más turismo en
     relación con su patrimonio cultural.
 \end{itemize}
 \subsection{Análisis y evaluación de las necesidades de datos}
@@ -176,7 +176,7 @@ Para iniciar las transformaciones, en primer lugar necesitamos tener unas dimens
 \paragraph{Dimensión de tiempo.}
 Para esta dimensión, generamos \textit{N} filas, donde esta \textit{N} es la cantidad de meses que tienen nuestros datos. En este caso, tenemos un histórico de datos de 10 años, por tanto tendremos $N = 10 \cdot 12 = 120 $ filas. Después aplicamos una fórmula para darle las columnas del año y del mes a cada fila (fila 1 $\rightarrow$ 01/2016, fila 120 $\rightarrow$ 12/2025). Utilizando estas dos columnas, generamos las claves primarias para la base de datos con formato <<AAAAMM>>.
 
-Para mejorar la calidad de los análisis futuros, añadimos columnas para mostrar el nombre del mes, el trimestre y la temporada, para este ultimo, hemos considerado los meses de Junio a Noviembre como temporada \textbf{Alta} y los meses de Marzo, Abril, Mayo y Octubre como temporada \textbf{Media}, los demás meses no comentados se consideran temporada \textbf{Baja}.
+Para mejorar la calidad de los análisis futuros, añadimos columnas para mostrar el nombre del mes, el trimestre y la temporada, para este último, hemos considerado los meses de Junio a Noviembre como temporada \textbf{Alta} y los meses de Marzo, Abril, Mayo y Octubre como temporada \textbf{Media}, los demás meses no comentados se consideran temporada \textbf{Baja}.
 
 Una vez todos los datos de tiempo están procesados, se cargan en la BBDD en la tabla \cod{dim_tiempo}.
 
@@ -223,7 +223,7 @@ El uso de <<Jobs>> nos permite una manera mucho más cómoda de ejecutar el cicl
 
 Estas cuatro transformaciones cargan \cod{fact_ocupacion}, la tabla de hechos
 del almacén, a partir de las cuatro encuestas de ocupación del INE (hoteles,
-apartamentos, campings y turismo rural). No copian los datos tal cual vienen del INE 
+apartamentos, campings y turismo rural). No copian los datos tal cual vienen del INE
 sino que los adaptan y depuran. Para ver qué hay que cambiar, conviene
 comparar el formato de partida (el del INE) con el objetivo (el de la tabla de hechos).
 
@@ -241,7 +241,7 @@ porque es la suma de los otros dos.
 
 \paragraph{Una plantilla para las cuatro encuestas.}
 Las cuatro encuestas tienen la misma estructura, así que diseñamos un único
-flujo con dos parámetros para así poder reutilizarlo con facilidad: 
+flujo con dos parámetros para así poder reutilizarlo con facilidad:
 \cod{ID_TABLA}, que selecciona el fichero del INE
 (67190 a 67193), y \cod{COD_TIPO}, que asigna el tipo de alojamiento (HOT en
 T10, APT en T11, CAM en T12 y RUR en T13). La única diferencia está en T10,
@@ -288,8 +288,8 @@ orígenes de una CCAA y un mes, cada viajero se contaría dos veces.
 
 \paragraph{Valores ausentes.}
 Tras lo anterior quedan los huecos que esa igualdad no permite recuperar. Los
-tratamos de la opción que menos se apoya en suposiciones a la que más para evitar distorsionar 
-la realidad en la medida de lo posible (Tabla~\ref{tab:nulos}). 
+tratamos de la opción que menos se apoya en suposiciones a la que más para evitar distorsionar
+la realidad en la medida de lo posible (Tabla~\ref{tab:nulos}).
 La más segura es la resta que acabamos de ver, que da
 el valor exacto. La siguiente es estimar un mes aislado con la media de los dos meses vecinos,
 el anterior y el posterior de la misma \emph{serie}, es decir, de la misma CCAA
@@ -349,7 +349,7 @@ inflada sin que ningún dato sea erróneo. Afecta a 55 filas, 47 de ellas
 campings de residentes en el extranjero en Canarias, la Comunitat Valenciana y
 la Región de Murcia.
 
-Es importante destacar que no las eliminamos, las marcamos. 
+Es importante destacar que no las eliminamos, las marcamos.
 Son datos válidos y de series muy grandes, así
 que borrarlos alteraría en gran medida su distribución, su media y sus totales: se
 perdería, por ejemplo, el 33,6\,\% de las pernoctaciones de camping de
@@ -625,7 +625,7 @@ Como parte del análisis vamos a responder a las tres preguntas propuestas al in
     diferentes territorios?
 \end{itemize}
 
-Comenzemos por la pregunta 1: ¿Cómo se distribuye y evoluciona la demanda
+Comencemos por la pregunta 1: ¿Cómo se distribuye y evoluciona la demanda
 turística entre las comunidades autónomas y los diferentes tipos de alojamiento?
 
 La evolución turística es un tema interesante, ya que entre los años que analizamos se
@@ -648,7 +648,7 @@ En cuanto a los tipos de alojamiento, los hemos dividido en: hoteles, apartament
 Los más populares son los hoteles con un amplio margen en todas las regiones.
 Los siguen los apartamentos turísticos, que alcanzan sus mejores resultados en Canarias, la Comunidad
 Valenciana, las Islas Baleares y Cataluña. Los campings son los terceros con más desmanda, sobretodo en
-la Comunidad Valenciana y Cataluña. Por último, el turismo rural es el menos popular, aunque alcanza 
+la Comunidad Valenciana y Cataluña. Por último, el turismo rural es el menos popular, aunque alcanza
 mejores números en determinadas comunidades rurales como Castilla y León o Castilla-La-Mancha.
 
 
@@ -671,7 +671,7 @@ siendo Cataluña, Andalucía, Madrid y la Comunidad Valenciana; pero en este cas
 nacionales no se dirigen tanto a las islas.
 
 Además, los viajeros nacionales también visitan lugares como Castilla y León, Galicia, Aragón o
-el país Vasco con mayor frecuencia.
+el País Vasco con mayor frecuencia.
 
 Juntando ambos tipos de viajero, los lugares menos visitados serían Ceuta, Melilla y La Rioja.
 
@@ -688,15 +688,15 @@ en cuanto a la cantidad de habitantes de la zona y el nivel de patrimonio de la 
 
 Los datos nos dicen que las únicas zonas que superan regularmente los 20 millones de
 pernoctaciones al año son Madrid, la Comunidad Valenciana, las Islas Baleares, Andalucía,
-Cataluña y las Islas canarias. Entre este grupo la zona con menos pernoctaciones es Madrid,
+Cataluña y las Islas Canarias. Entre este grupo la zona con menos pernoctaciones es Madrid,
 que suele estar entre 20 y 40 millones, y las que más pernoctaciones tienen son las
 Islas Canarias, siendo la única región en superar los 100 millones de pernoctaciones al año.
 
-Es importante en este caso distinguir entre la cantidad de viajeros y las pernoctaciones. 
+Es importante en este caso distinguir entre la cantidad de viajeros y las pernoctaciones.
 Tener más viajeros no implica necesariamente más pernoctaciones. Todas las zonas mencionadas
 menos Cataluña y Andalucía tenían unos 14-15 millones de viajeros en 2025 mientras
 que Cataluña y Andalucía tenían entre 25 y 28 millones. Aún así, estas dos últimas
-regiones tienen unos 10-20 millones menos de pernoctaciones que las Islas Canarias 
+regiones tienen unos 10-20 millones menos de pernoctaciones que las Islas Canarias
 y una cantidad ligeramente superior a las Islas Baleares.
 
 Estos datos nos dicen que los viajeros que se dirigen a las Islas suelen tener una estancia
@@ -710,10 +710,10 @@ En cuanto a el patrimonio cultural, parece ser importante aunque no necesario en
 Por ejemplo, de las zonas nombradas anteriormente, Canarias y Madrid tienen un nivel
 de patrimonio medio, mientras que las otras 4 tienen un nivel alto. Aún así Canarias supera al resto.
 
-También hay otras zonas como Castilla y León, aragón y Castilla-La-Mancha que tienen un
+También hay otras zonas como Castilla y León, Aragón y Castilla-La-Mancha que tienen un
 nivel de patrimonio cultural alto y no reciben muchos viajeros.
 
-Es por esto que diríamos que tener algo de patrimonio cultural es importantea la hora de
+Es por esto que diríamos que tener algo de patrimonio cultural es importante a la hora de
 atraer viajeros, pero no es lo único necesario para ello. Atracciones turísticas y otros
 también juegan un papel importante.
 
@@ -725,10 +725,6 @@ también juegan un papel importante.
 \begin{thebibliography}{9}
 \bibitem{repo} Repositorio del proyecto:
   \href{\urlrepo}{\urlrepo}.
-\bibitem{ine} INE, Encuestas de ocupación hotelera, de apartamentos,
-  de campings y de turismo rural (tablas 67190 a 67193).
-  \url{https://www.ine.es/dyngs/INEbase/es/categoria.htm?c=Estadistica_P&cid=1254735576863}
-\bibitem{wd} Wikidata Query Service. \url{https://query.wikidata.org/}
 \end{thebibliography}
 
 \end{document}

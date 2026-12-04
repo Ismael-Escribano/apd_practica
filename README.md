@@ -1052,14 +1052,14 @@ data-integration\Kitchen.bat /file:kettle\J00_carga.kjb /level:Basic   # Windows
 
 | Requisito | Cómo se cubre |
 |---|---|
-| Conectar con fuentes diversas | CSV y ZIP (INE), CSV de Wikidata (y REST client opcional contra SPARQL), shapefile (CNIG), MySQL (lookups y validación) |
-| Fusión de varias fuentes | *Stream lookup* y *Merge join*: códigos, Wikidata y población (T02); ocupación y control de totales (T10 a T13) |
+| Conectar con fuentes diversas | CSV y ZIP (INE), CSV de Wikidata MySQL (lookups y validación) |
+| Fusión de varias fuentes | *Stream lookup* y *Join rows*: códigos, Wikidata y población (T02); ocupación y control de totales (T10 a T13) |
 | Seleccionar, filtrar, ordenar | *Select values*, *Filter rows*, *Sort rows* |
 | Corregir errores | Eliminación del BOM, conciliación de nombres de CCAA con su código, `..` convertido en NULL, tipos y formatos numéricos |
 | Valores que faltan | Componente ausente recuperado por diferencia; hueco aislado imputado con la media de los vecinos; huecos largos en NULL; siempre marcado |
 | Reducir redundancia | Se descartan `Total Nacional`, las provincias y el total de residencia (se usa solo como control); *Unique rows*, claves únicas y eliminación en T40 de registros imposibles |
 | Ingeniería de características | **Splitting** (periodo a año y mes), variable derivada `estancia_media`, `temporada` y **Binning** (`nivel_estancia`, `nivel_poblacion`, `nivel_patrimonio`) |
-| Enriquecer | Wikidata (QID, coordenadas, BIC), población INE y shapefile del CNIG |
+| Enriquecer | Wikidata (QID, coordenadas, BIC) y población de referencia INE |
 | Outliers | Dos criterios: z-score por CCAA, tipo y origen, y estancia media superior a 30 días. El registro se marca (`calidad_key` 3 o 4) y se conserva |
 | Validar | T40 (siete reglas de coherencia con CSV de descartes, controles finales, informe `informe_t40.csv` y aborto si quedan errores) y la rama de control de totales de T10 a T13 |
 | Flujo de trabajo completo | `J00_carga.kjb`: limpieza, dimensiones, cuatro encuestas y validación, con control de errores en cada salto |
