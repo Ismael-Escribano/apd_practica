@@ -63,8 +63,10 @@ problema (4W):
 \paragraph{Objetivos y casos de uso.}
 El objetivo principal es construir un almacén de datos que centralice
 información turística procedente de distintas fuentes, garantizando
-su calidad y facilitando su explotación. Se plantean las siguientes
-preguntas de investigación:
+su calidad y facilitando su explotación. Como objetivos específicos, 
+se pretende integrar las encuestas de ocupación del
+INE, enriquecerlas con Wikidata, representarlas con schema.org y visualizarlas
+para responder a las siguientes preguntas de investigación:
 
 \begin{enumerate}
     \item \label{p1} \textbf{P1:} ¿Cómo se distribuye y evoluciona la demanda turística (viajeros, pernoctaciones y estancia media) entre las CCAA y según el tipo de alojamiento (hotel, apartamento, camping, turismo rural) durante 2016--2025?
@@ -142,6 +144,30 @@ carácter estructurado y relevancia para los objetivos del proyecto
 Los datos tabulares se obtienen principalmente en formato CSV,
 facilitando su posterior procesamiento e integración mediante
 herramientas de extracción, transformación y carga (ETL).
+La descarga de las fuentes del INE y de Wikidata se automatiza con un script
+en Python, ya que Wikidata limita las peticiones y la consulta de BIC debe
+hacerse por lotes reanudables. Pentaho lee después los ficheros descargados,
+de modo que el ETL se puede reproducir sin depender de la red.
+
+\textbf{Fuentes descartadas y cambio de enfoque.} El planteamiento inicial se
+centraba únicamente en Alicante, pero lo descartamos por considerarlo menos
+interesante que un análisis a nivel nacional: limitarse a una provincia
+impide comparar territorios, y esa comparación es lo que da sentido a
+preguntas como el peso del turismo extranjero o la relación entre patrimonio
+y demanda. Además, los datos del INE resultaron más completos y ricos que los
+que ofrecían los portales de datos abiertos regionales (Generalitat
+Valenciana, Ayuntamiento de Alicante) y otras instituciones: el INE publica
+series mensuales desde hace más de veinte años, desglosadas por tipo de
+alojamiento, por residencia del viajero y por CCAA con el mismo criterio para
+todas, mientras que las fuentes regionales solo cubren su propio ámbito y no
+son comparables entre territorios. También se descartó TData, el portal de
+turismo de la Universidad de Alicante, porque no estuvo disponible durante un
+periodo prolongado. Por todo ello
+ampliamos el alcance a todas las CCAA y las preguntas de investigación
+pasaron de centrarse en Alicante a comparar territorios. Los conjuntos
+concretos son las encuestas de ocupación hotelera, de apartamentos
+turísticos, de campings y de turismo rural del INE (tablas 67190 a 67193) y
+la Estadística Continua de Población (tabla 56944).
 
 \paragraph{Requisitos de calidad.}
 Los datos deben cumplir una serie de requisitos de calidad:
@@ -159,6 +185,71 @@ los casos de uso planteados. Los valores ausentes se tratan
 durante la fase de preparación de datos, identificando aquellos
 que hayan sido imputados.
 
+\subsection{Diseño del almacén de datos}
+
+Se ha diseñado un almacén con \textbf{esquema en estrella} sobre MySQL 8. 
+Los diagramas conceptual, lógico y físico (editables y exportados) están 
+en la carpeta \texttt{docs/} del repositorio y el script de creación en 
+\texttt{sql/01\_crear\_almacen\_turismo.sql}.
+
+\textbf{Diseño conceptual.} El hecho es la \emph{ocupación turística}, 
+observada cada mes en un territorio para un tipo de alojamiento y un 
+origen del viajero. Se describe mediante seis dimensiones (tiempo, 
+territorio, tipo de alojamiento, origen del viajero, nivel de estancia 
+y calidad del dato), todas relacionadas con el hecho en cardinalidad 
+N:1. Las tres primeras sirven a P1, el origen a P2 y los atributos del 
+territorio (población y patrimonio) a P3.
+
+\textbf{Diseño lógico.} Hay una única tabla de hechos, 
+\texttt{fact\_ocupacion}, que contiene solo claves ajenas y medidas. 
+Su \textbf{grano} es un mes, una CCAA, un tipo de alojamiento y un origen. 
+Las \textbf{medidas} son \texttt{viajeros} y \texttt{pernoctaciones}, que 
+son aditivas, y \texttt{estancia\_media}, que es derivada (pernoctaciones 
+entre viajeros) y no aditiva, por lo que al agregar se recalcula a partir 
+de las sumas. Las \textbf{dimensiones} son \texttt{dim\_tiempo} (clave 
+AAAAMM, año, mes, trimestre y temporada), \texttt{dim\_ccaa} (19 filas 
+con códigos INE e ISO, identificador de Wikidata, coordenadas, población 
+de referencia, nº de BIC y sus categorías), \texttt{dim\_tipo\_alojamiento}, 
+\texttt{dim\_origen}, \texttt{dim\_nivel\_estancia} y \texttt{dim\_calidad\_dato}. 
+Las dos últimas no vienen del INE: las genera el ETL (sección 2).
+
+\textbf{Diseño físico.} El script crea 7 tablas (hechos y seis dimensiones) 
+y 2 vistas de apoyo (\texttt{v\_ocupacion\_total} y 
+\texttt{v\_ocupacion\_anual\_ccaa}). 
+La clave primaria de la tabla de hechos está formada por las seis claves de dimensión 
+y una restricción \texttt{UNIQUE} 
+sobre las cuatro que definen el grano impide cargar dos veces el mismo mes, 
+CCAA, tipo y origen. Las dimensiones pequeñas se cargan en el propio script, 
+mientras que \texttt{dim\_tiempo} y \texttt{dim\_ccaa} se cargan desde Pentaho. 
+La dimensión \texttt{dim\_nivel\_estancia} incluye el valor «Sin dato» como clave 
+por defecto para que la tabla de hechos no tenga claves nulas.
+
+\textbf{Decisiones de diseño.} (1) \emph{Una sola tabla de hechos.} Lo único que se mide cada mes es la
+ocupación (viajeros y pernoctaciones). La población y el patrimonio, en
+cambio, no se miden cada mes: se guarda una única cifra por CCAA (la población
+del 1 de enero de 2025 y el recuento de BIC de Wikidata), por lo que son
+atributos de \texttt{dim\_ccaa}. Si estuvieran en la tabla de hechos, se
+repetirían en las 96 filas anuales de cada CCAA (12 meses $\times$ 4 tipos
+$\times$ 2 orígenes) y, al sumar un año, una CCAA de 8 millones de habitantes
+pasaría a tener 768 millones. Por eso no se crean tablas de hechos para
+población y patrimonio, que solo complicarían la carga y las consultas. La
+consecuencia es que las pernoctaciones por habitante de todos los años se
+calculan con la población de 2025 y no con la de cada año. Es una
+simplificación asumida: hace comparables los territorios y evita mezclar el
+cambio de población con la evolución del turismo, aunque la cifra no es
+exacta para cada año. Si hiciera falta, se añadiría una tabla de hechos de
+población anual sin modificar el resto del modelo. (2) \emph{Origen del viajero.} 
+Solo se almacenan los residentes en España y en el extranjero. El total del 
+INE no se carga porque es la suma de ambos y, al agregar, contaría cada viajero 
+dos veces; se utiliza únicamente como control en el ETL (sección 2.2). (3) 
+\emph{Tipo de alojamiento como dimensión.} Cada encuesta del INE trata un solo 
+tipo y sus ficheros no lo indican, por lo que el ETL lo añade como una columna más. 
+Al ser una dimensión, los cuatro tipos se pueden comparar y sumar. (4) 
+\emph{Nivel de estancia y calidad del dato.} Las genera el ETL y se guardan 
+como dimensiones pequeñas, en lugar de columnas de texto o de indicadores sí/no. 
+Así la tabla de hechos contiene solo claves y números, y un análisis puede incluir 
+o excluir los datos imputados o atípicos filtrando por esa dimensión.
+
 % =====================================================================
 \section{Extracción, limpieza y carga con Pentaho}
 % Apartado 4 del enunciado.
@@ -169,23 +260,24 @@ que hayan sido imputados.
 Para iniciar las transformaciones, en primer lugar necesitamos tener unas dimensiones iniciales en nuestra base de datos, \cod{dim_tiempo} y \cod{dim_ccaa}, su nombre es suficientemente descriptivo, la primera contendrá todas las entradas de años o meses de los datos, y la segunda, contendrá la información relacionada con las CCAA. Este paso es necesario para tener la estructura inicial que utilizarán las transformaciones futuras.
 
 \paragraph{Dimensión de tiempo.}
-Para esta dimensión, generamos \textit{N} filas, donde esta \textit{N} es la cantidad de meses que tienen nuestros datos. En este caso, tenemos un histórico de datos de 10 años, por tanto tendremos $N = 10 \cdot 12 = 120 $ filas. Después aplicamos una fórmula para darle las columnas del año y del mes a cada fila (fila 1 $\rightarrow$ 01/2016, fila 120 $\rightarrow$ 12/2025). Utilizando estas dos columnas, generamos las claves primarias para la base de datos con formato <<AAAAMM>>.
+Para esta dimensión, generamos \textit{N} filas, donde esta \textit{N} es la cantidad de meses que tienen nuestros datos. En este caso, tenemos un histórico de datos de 10 años, por tanto tendremos $N = 10 \cdot 12 = 120 $ filas. Después aplicamos una fórmula para darle las columnas del año y del mes a cada fila (fila 1 $\rightarrow$ 01/2016, fila 120 $\rightarrow$ 12/2025). Utilizando estas dos columnas, generamos las claves primarias para la base de datos con formato <<AAAAMM>>. Se eligen los años 2016--2025 porque son diez años naturales completos: 2026 se excluye al estar publicado solo hasta agosto (septiembre en hoteles), y un año incompleto distorsionaría las comparaciones anuales y el porcentaje de extranjeros. Se mantienen 2020 y 2021, que son datos reales de la pandemia.
 
 Para mejorar la calidad de los análisis futuros, añadimos columnas para mostrar el nombre del mes, el trimestre y la temporada, para este último, hemos considerado los meses de Junio a Septiembre como temporada \textbf{Alta} y los meses de Marzo, Abril, Mayo y Octubre como temporada \textbf{Media}, los demás meses no comentados se consideran temporada \textbf{Baja}.
 
 Una vez todos los datos de tiempo están procesados, se cargan en la Base de Datos (BBDD) en la tabla \cod{dim_tiempo}.
 
 \paragraph{Dimensión de Comunidades Autónomas.}
-Para generar esta dimensión, aprovechamos los datos obtenidos del INE y Wikidata. Usaremos el INE para obtener el código interno que utilizan para cada CCAA además de su código ISO (por ejemplo, ES-AN para Andalucía), su nombre y la población. De Wikidata, aprovecharemos su código interno, su geolocalización y los Bienes de Interés Cultural (BIC) de cada CCAA.
+Para generar esta dimensión, aprovechamos los datos obtenidos del INE y Wikidata. Usaremos una tabla de códigos propia (\texttt{ccaa\_codigos.csv}) que concilia el código INE, el código ISO (por ejemplo, ES-AN para Andalucía) y el nombre de cada CCAA, y el INE para obtener la población. De Wikidata, aprovecharemos su código interno, su geolocalización y los Bienes de Interés Cultural (BIC) de cada CCAA.
 
-Sobre los datos de Wikidata, necesitamos primero realizar una limpieza, en primer lugar, se nos da una URI, y dentro de ella se encuentra el código interno, por tanto, con el uso de Expresiones Regulares (Regex) eliminamos todos los datos de la URI que no necesitamos. Por otro lado, la geolocalización viene en un formato <<Point(Longitud, Latitud)>>, nosotros utilizaremos las columnas \cod{longitud} y \cod{latitud}, para ello, utilizamos de nuevo Regex.
+Sobre los datos de Wikidata, necesitamos primero realizar una limpieza, en primer lugar, se nos da una URI, y dentro de ella se encuentra el código interno, por tanto, con el uso de Expresiones Regulares (Regex) eliminamos todos los datos de la URI que no necesitamos. Por otro lado, la geolocalización viene en un formato <<Point(Longitud Latitud)>>, nosotros utilizaremos las columnas \cod{longitud} y \cod{latitud}, para ello, utilizamos de nuevo Regex, separando el campo en dos (técnica de \emph{Splitting}).
 
 Sobre los datos del INE, nos quedamos con los datos totales de la población (no tenemos en cuenta Sexo o Nacionalidad) y usamos únicamente los datos del 1 de enero, para cada CCAA. Después convertimos las fechas de una cadena de texto (1 de enero de 2016) a los números que necesitamos, además, el nombre de las CCAA aparecen junto a su código interno del INE, por tanto, usando Regex nos quedamos únicamente con el código.
 
-Finalmente, ordenamos las filas por CCAA de manera ascendente según el código del INE y dentro de cada una, ordenamos según tiempo descendente. Unimos los datos del INE y de Wikidata usando el ISO y mapeamos la población y BIC de cada CCAA a una salida de texto (por ejemplo, población $\ge$ 5M $\rightarrow$ <<Muy Grande>>) y por último, lo cargamos todo a la BBDD en la tabla \cod{dim_ccaa}.
+Finalmente, ordenamos por código INE ascendente y, dentro de cada CCAA, por
+fecha descendente, para quedarnos con la más reciente (1 de enero de 2025). Unimos los datos usando el código ISO (Wikidata) y el código INE (población) y mapeamos la población y BIC de cada CCAA a una categoría de texto mediante \emph{Binning} (discretización; por ejemplo, población $\geq$ 5M $\to$ «Muy Grande») y por último, lo cargamos todo a la BBDD en la tabla \cod{dim_ccaa}.
 
 \paragraph{Validación de datos.}
-Para asegurarnos la calidad de los datos y detección de valores atípicos o inválidos, hemos diseñado una transformación dedicada a la validación de los datos después de realizar todas las transformaciones. Una vez leídos los datos necesarios para la verificación, detectamos si hay filas que cumplen alguna de las <<Reglas de Descarte>> (\ref{tab:reglas_descarte}), si alguno de los motivos se cumple para una fila, se marcará para su futura eliminación.
+Para asegurarnos la calidad de los datos y detección de valores atípicos o inválidos, hemos diseñado una transformación dedicada a la validación de los datos después de realizar todas las transformaciones. Una vez leídos los datos necesarios para la verificación, detectamos si hay filas que cumplen alguna de las «Reglas de Descarte» (Tabla~\ref{tab:reglas_descarte}), si alguno de los motivos se cumple para una fila, se marcará para su futura eliminación.
 
 A continuación, se detectan las filas a descartar, se exportan a un archivo de registro y se eliminan de la BBDD, después, se realiza una segunda comprobación para verificar su borrado. Se guardan registros sobre la validación realizada y si quedan errores, aborta la transformación.
 
@@ -199,7 +291,7 @@ A continuación, se detectan las filas a descartar, se exportan a un archivo de 
             Negativos & Viajeros o pernoctaciones menores a 0 & 0 \\
             Pernoctaciones menores que viajeros & Ambas tienen datos y hay más viajeros que pernoctaciones & 2 \\
             Pernoctaciones con cero viajeros & Viajeros = 0 y pernoctaciones $>$ 0 & 0 \\
-            Estancia media inferior a 1 día & Equivale a la regla anterior. \cod{estancia_media} $<$ 1 & 2 \\
+            Estancia media inferior a 1 día & \cod{estancia_media} $<$ 1 & 2 \\
             Nivel de estancia incoherente & \cod{nivel_estancia} no corresponde a \cod{estancia_media} & 0 \\
             Estancia media incoherente & Distinta de \cod{pernoctaciones / viajeros} con una diferencia mayor a 0,02 & 0
         \\\bottomrule
@@ -251,8 +343,10 @@ validar.
 Primero nos quedamos solo con las filas de las CCAA, nuestra unidad de
 análisis. El total nacional y las provincias (estas últimas solo en la encuesta
 hotelera) se descartan por ser redundantes: el total agrupa a las CCAA y las
-provincias las desglosan. El periodo se acota a los meses de la dimensión de
-tiempo (véase T01). Después se extrae el código INE de cada CCAA a partir de su
+provincias las desglosan. El periodo del INE llega en un solo campo (por ejemplo, 2016M01), 
+que se separa en año y mes (técnica de \emph{Splitting}) y se acota 
+a los meses de la dimensión de tiempo (véase T01). Después se extrae el 
+código INE de cada CCAA a partir de su
 nombre (de \texttt{01 Andalucía} se toma \texttt{01}), que es la clave para
 enlazar con la dimensión de territorios sin depender de cómo escriba cada
 fuente el nombre.
@@ -291,11 +385,7 @@ la realidad en la medida de lo posible (Tabla~\ref{tab:nulos}).
 La más segura es la resta que acabamos de ver, que da
 el valor exacto. La siguiente es estimar un mes aislado con la media de los dos meses vecinos,
 el anterior y el posterior de la misma \emph{serie}, es decir, de la misma CCAA
-y el mismo origen. Por ejemplo (cifras ilustrativas), si en los hoteles de la
-Comunitat Valenciana hay 100.000 viajeros extranjeros en marzo, ningún dato en
-abril y 120.000 en mayo, estimamos abril como $(100.000+120.000)/2=110.000$.
-Los viajeros españoles de esa comunidad forman otra serie y no se mezclan con
-esta. Esta estimación no
+y el mismo origen. Esta estimación no
 se aplica entre marzo y junio de 2020, porque durante el confinamiento los
 meses vecinos no representan lo ocurrido. Si no es posible ninguna de las dos,
 dejamos \cod{NULL}: un 0 sería un valor posible (que no hubo viajeros),
@@ -322,17 +412,13 @@ Dos o más meses seguidos sin dato, o enero de 2016 o diciembre de 2025 (sin mes
 \end{table}
 
 \paragraph{Estancia media y valores atípicos.}
-Con los datos completos se calculan variables nuevas. La estancia media de
+Con los datos completos se crean nuevas características (ingeniería de características). La estancia media de
 cada fila son las pernoctaciones divididas entre los viajeros, es decir, las
 noches que de media pasa cada viajero de esa CCAA, tipo de alojamiento y origen
-en ese mes; es \cod{NULL} si no hay viajeros, para no dividir entre cero. Al ser un cociente de cada fila, no se puede promediar entre filas. Por
-ejemplo (cifras ilustrativas), una fila con 1.000 viajeros y 2.000
-pernoctaciones tiene una estancia de 2 noches y otra con 100 viajeros y 400
-pernoctaciones, de 4. El promedio simple sería 3, pero la estancia real de
-ambas juntas es $(2.000+400)/(1.000+100)\approx 2{,}18$, porque la primera
-pesa más. Por eso, al agregar, se suman primero pernoctaciones y viajeros y
-después se divide. Se agrupa además en tres niveles
-(corta, media y larga) para comparar territorios sin manejar el número exacto.
+en ese mes; es \cod{NULL} si no hay viajeros, para no dividir entre cero. Al ser un cociente de cada fila, no se puede promediar entre filas. 
+Por eso, al agregar, se suman primero pernoctaciones y viajeros y
+después se divide. Se discretiza además (\emph{Binning}) en tres niveles (corta, media y larga) 
+para comparar territorios sin manejar el número exacto.
 
 Marcamos como atípica una fila si sus pernoctaciones se alejan más de tres
 desviaciones típicas de la media de su serie, o si su estancia media supera los
@@ -377,11 +463,12 @@ dimensión. Si una búsqueda falla, la fila no se descarta en silencio: la base
 de datos rechaza la inserción, porque las claves son obligatorias, y la carga
 se detiene con un error.
 
-La base de datos impide además que haya dos filas con el mismo grano (mes,
-CCAA, tipo y origen), así que una carga repetida se detecta en lugar de
+La base de datos impide además que haya dos filas con el mismo grano, así que una 
+carga repetida se detecta en lugar de
 duplicar los datos. Cada transformación aporta 4.560 filas (19 CCAA, 120 meses
-y 2 orígenes) y las cuatro escriben en la misma tabla, cada una con su tipo de
-alojamiento: el resultado es una única tabla de hechos de 18.238 filas.
+y 2 orígenes) y las cuatro escriben en la misma tabla, cada una con su tipo de alojamiento:
+tras eliminar 2 filas en la validación (T40), queda una única tabla de hechos
+de 18.238 filas.
 
 \paragraph{Qué aporta al resto del proyecto.}
 El resultado es una tabla en la que los cuatro tipos de alojamiento comparten
@@ -604,13 +691,47 @@ sin necesidad de acceder al almacén de datos relacional.
 % =====================================================================
 \section{Visualizaciones y conclusiones}
 % Apartado 6 del enunciado.
-Las visualizaciones realizadas se pueden ver en nuestro \href{\urlrepo}{repositorio}.
-Se encuentran en la carpeta <<visualizations>> dentro de la carpeta <<docs>>.
+Las visualizaciones (imágenes y ficheros HTML interactivos) están en el
+repositorio, en la carpeta «visualizations» dentro de \texttt{docs/}, y no se
+incluyen aquí por falta de espacio. Se han generado con Plotly (Python), por
+lo que son interactivas (cifras exactas al pasar el cursor y selector de año),
+y cada una parte de su propia consulta SQL sobre el almacén (carpetas
+\texttt{sql/} y \texttt{scripts/}). 
 
-Ahora que se han realizado todas las transformaciones y validaciones necesarias
-sobre los datos, podemos visualizarlos y analizarlos.
+Para P1 hay dos gráficos: barras horizontales apiladas por CCAA y 
+tipo de alojamiento, con selector de año, y áreas apiladas con la evolución 2016--2025 y 
+un desplegable para elegir una CCAA o el total de España. Se usan las pernoctaciones como 
+medida principal porque son aditivas entre tipos, mientras que un viajero que usa dos tipos 
+de alojamiento cuenta dos veces entre los viajeros. Para P2 hay un mapa coroplético por 
+año en tres versiones (total, residentes en España y residentes en el extranjero) con 
+una escala de color común a todos los años, que permite ver el reparto territorial y la 
+caída de 2020--2021. Para P3 se usa un gráfico de burbujas con la población en el eje X, 
+las pernoctaciones en el eje Y, el nº de BIC como tamaño y el nivel de patrimonio como color. 
 
-Como parte del análisis vamos a responder a las tres preguntas propuestas al inicio:
+Una vez realizadas todas las transformaciones y validaciones, la
+Tabla~\ref{tab:metricas} recoge el resultado de las métricas definidas en la
+sección 1. A continuación respondemos a las tres preguntas propuestas al
+inicio.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{p{3.6cm}p{3.4cm}p{7.6cm}}
+\hline
+\textbf{Métrica} & \textbf{Objetivo} & \textbf{Resultado} \\
+\hline
+Cobertura geográfica & 19 territorios & 19 territorios \\
+Cobertura temporal & 120 meses & 120 meses (201601 a 202512) \\
+Volumen de registros & 18.240 & 18.240 cargados; 18.238 tras eliminar 2 incoherentes \\
+Valores ausentes & Minimizar, marcando lo imputado & 1.826 filas (10,0\,\%) sin viajeros: 1.440 de Ceuta y Melilla (no publicado por el INE) y 386 huecos no recuperables; 100 valores completados y marcados \\
+Registros incoherentes & 0 & 2 eliminados y registrados en T40; 0 residuales \\
+Duplicados & 0 & 0 (restricción \texttt{UNIQUE} del grano) \\
+Capacidad de respuesta & P1, P2 y P3 & Las tres preguntas se responden con las visualizaciones \\
+\hline
+\end{tabular}
+\caption{Resultado de las métricas de evaluación.}
+\label{tab:metricas}
+\end{table}
 
 Comencemos por la pregunta \ref{p1}:
 
@@ -658,7 +779,9 @@ nacionales no se dirigen tanto a las islas.
 Además, los viajeros nacionales también visitan lugares como Castilla y León, Galicia, Aragón o
 el País Vasco con mayor frecuencia.
 
-Juntando ambos tipos de viajero, los lugares menos visitados serían Ceuta, Melilla y La Rioja.
+Juntando ambos tipos de viajero, los lugares menos visitados serían Ceuta,
+Melilla y La Rioja (en las dos primeras solo hay datos de hoteles, por lo que
+su cifra queda infravalorada).
 
 También hemos podido ver que en Cataluña, donde hay una gran cantidad de ambos tipos
 de viajero, se concentran más viajeros extranjeros que nacionales.

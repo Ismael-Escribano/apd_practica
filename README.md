@@ -77,7 +77,7 @@ No existe una visión integrada, actualizada y comparable de cómo se distribuye
 ### Métricas clave
 - Nº de pernoctaciones y viajeros (totales y por tipo de alojamiento), por CCAA y periodo.
 - Estancia media (días) por CCAA.
-- Grado de ocupación (%) por CCAA y tipo de alojamiento.
+- Cantidad de visitantes de cada origen por CCAA y tipo de alojamiento.
 - % de viajeros residentes en España frente a residentes en el extranjero, por CCAA.
 - Nº de Bienes de Interés Cultural (BIC) por CCAA, como indicador de oferta cultural.
 - Pernoctaciones por habitante (con la población de referencia de cada CCAA).
@@ -1309,11 +1309,11 @@ Esta solución ofrece:
 ### 7.2. P1: Distribución y evolución de la demanda por CCAA y tipo de alojamiento
 
 #### Decisiones metodológicas
-1. **Elección de `pernoctaciones` como métrica principal:** aunque registramos `viajeros` y `pernoctaciones`, para las barras y áreas apiladas hemos decidido seleccionar `pernoctaciones` ya que si un mismo viajero se aloja en dos tipos de alojamiento diferentes el INE lo contabiliza como dos viajeros, mientras que las pernoscationes son siempre aditivas y reflejan la demanda real turística, aun así, en los _hover_ también se añade `viajeros` y `estancia_media`.
+1. **Elección de `pernoctaciones` como métrica principal:** aunque registramos `viajeros` y `pernoctaciones`, para las barras y áreas apiladas hemos decidido seleccionar `pernoctaciones` ya que si un mismo viajero se aloja en dos tipos de alojamiento diferentes el INE lo contabiliza como dos viajeros, mientras que las pernoctaciones son siempre aditivas y reflejan la demanda real turística, aun así, en los _hover_ también se añade `viajeros` y `estancia_media`.
 2. **Separación en dos gráficas complementarias:** combinar simultáneamente 19 territorios, 4 tipos de alojamiento y 10 años en un único gráfico provocaría saturación visual, por ello, se ha dividido en dos vistas especializadas:
    - **Gráfico 1 (`p1_distribucion_ccaa.html`):** barras horizontales apiladas (`px.bar`) con las CCAA ordenadas por volumen en 2025 y selector de año (2016–2025), orientado a comparar el ranking territorial y la especialización por alojamiento.
-   - **Gráfico 2 (`p1_evolucion_temporal.html`):** áreas apiladas (`go.Scatter` con `stackgroup="one"`) a lo largo de 2016–2025 con un menú desplegable (`updatemenus`) que permite alternar entre **Total España** y cada una de las 19 CCAA, orientado a ver la evolución a lo largo del tiempo del turísmo en una CCAA específica o en todo el territorio español.
-3. **Tratamiento de datos sin publicación oficial:** Ceuta (`ccaa_key = 18`) y Melilla (`ccaa_key = 19`) presentan `NULL` en los alojamientos extrahoteleros (`APT`, `CAM`, `RUR`) al no ser publicados por el INE. En Python se asignas a `0` únicamente a efectos de representación gráfica apilada, evitando divisiones por cero al calcular la estancia media.
+   - **Gráfico 2 (`p1_evolucion_temporal.html`):** áreas apiladas (`go.Scatter` con `stackgroup="one"`) a lo largo de 2016–2025 con un menú desplegable (`updatemenus`) que permite alternar entre **Total España** y cada una de las 19 CCAA, orientado a ver la evolución a lo largo del tiempo del turismo en una CCAA específica o en todo el territorio español.
+3. **Tratamiento de datos sin publicación oficial:** Ceuta (`ccaa_key = 18`) y Melilla (`ccaa_key = 19`) presentan `NULL` en los alojamientos extrahoteleros (`APT`, `CAM`, `RUR`) al no ser publicados por el INE. En Python se asignan a `0` únicamente a efectos de representación gráfica apilada, evitando divisiones por cero al calcular la estancia media.
 
 #### Consulta SQL (`sql/script_p1_alojamientos.sql`)
 
@@ -1336,7 +1336,7 @@ La consulta devuelve **760 filas** (10 años $\times$ 19 territorios $\times$ 4 
 
 ### Ejemplo visualización `p1_evolucion_temporal.html`
 
-![Evolución temporal del turísmo en toda España en 2025](docs/visualizations/evolucion_total_2025.png)
+![Evolución temporal del turismo en toda España en 2016-2025](docs/visualizations/evolucion_total_2025.png)
 
 
 ---
@@ -1345,7 +1345,7 @@ La consulta devuelve **760 filas** (10 años $\times$ 19 territorios $\times$ 4 
 
 #### Diseño cartográfico
 
-Para analizar el peso de los viajeros residentes en España frente a los residentes en el extranjero por territorio, se ha utilizado un mapa coroplético inicial hacia una versión interactiva con `px.choropleth`:
+Para analizar el peso de los viajeros residentes en España frente a los residentes en el extranjero por territorio, se ha utilizado un mapa coroplético inicial con una versión interactiva con `px.choropleth`:
 
 - **Conciliación geográfica:** las claves `ccaa_key` del almacén y los polígonos administrativos se normalizan a códigos **ISO** (`ES-AN`, `ES-CT`, etc.), agrupando Ceuta y Melilla (`ES-CEML`) cuando la capa cartográfica las representa conjuntamente. Para facilitar la lectura visual en un único encuadre, la geometría de **Canarias (`ES-CN`)** se traslada mediante `shapely.affinity.translate` (`xoff=6.5, yoff=5.5`) a un recuadro próximo a la península.
 - **Parametrización por origen (`ORIGEN`):** el script permite generar con la misma estructura mapas independientes para el total de viajeros (`ORIGEN = None`), residentes en España (`ORIGEN = 1`) y residentes en el extranjero (`ORIGEN = 2`).
@@ -1418,7 +1418,7 @@ La consulta devuelve **190 filas** (10 años $\times$ 19 territorios), a partir 
 
 #### Ejemplo visualización `p3_poblacion_patrimonio.html` (2025)
 
-![Relación entre actividar turística, población y patrimonio cultural por CCAA en 2025](docs/visualizations/poblacion_patrimonio.png)
+![Relación entre actividad turística, población y patrimonio cultural por CCAA en 2025](docs/visualizations/poblacion_patrimonio.png)
 
 ---
 
@@ -1507,10 +1507,10 @@ ORDER BY t.anio, pernoctaciones DESC;
 - [x] **Apartado 3:** diseño conceptual, lógico (draw.io) y físico (MySQL Workbench), script SQL ejecutado en MySQL 8 y justificación
 - [x] **Apartado 4:** transformaciones T01 a T40 y job J00 de Pentaho, ejecutados y verificados
 - [x] **Apartado 5:** transformación a tripletas schema.org y enlace con Wikidata
-- [ ] **Apartado 6:** Visualizaciones (mapa coroplético y evolución temporal)
-- [ ] **Apartado 7:** memoria (máximo 10 páginas)
-- [ ] **Apartado 8:** repositorio final, licencia y referencias
-- [ ] **Exposición y defensa:** 18 de diciembre de 2026 (fecha prevista, pendiente de confirmar)
+- [x] **Apartado 6:** Visualizaciones (mapa coroplético y evolución temporal)
+- [x] **Apartado 7:** memoria (máximo 10 páginas)
+- [x] **Apartado 8:** repositorio final, licencia y referencias
+- [ ] **Exposición y defensa:** 11 de diciembre de 2026 
 
 ---
 
